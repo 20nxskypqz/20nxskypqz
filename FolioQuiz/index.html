@@ -190,7 +190,7 @@
 
                 <button type="button" onclick="navigateTo('stats')" title="ดูสถิติการทำข้อสอบ" class="retro-btn bg-retro-bg hover:bg-retro-cream border-2 border-retro-ink px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-1.5">
                     <span class="material-symbols-outlined text-base text-retro-primary">account_circle</span>
-                    <span id="currentUserDisplay">Admin</span>
+                    <span id="currentUserDisplay">ผู้ใช้งาน</span>
                 </button>
 
                 <button onclick="logoutUser()" title="ออกจากระบบ" class="retro-btn bg-retro-paper hover:bg-retro-danger hover:text-white text-retro-ink p-1.5 rounded-lg flex items-center justify-center">
@@ -260,11 +260,11 @@
 
                         <div>
                             <label for="loginPassword" class="block text-sm font-bold text-retro-ink mb-1">
-                                รหัสผ่าน <span class="text-retro-danger">*</span>
+                                รหัสผ่าน (อย่างน้อย 6 ตัวอักษร) <span class="text-retro-danger">*</span>
                             </label>
                             <div class="relative">
                                 <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-retro-muted text-lg">key</span>
-                                <input id="loginPassword" type="password" required placeholder="กรอกรหัสผ่าน"
+                                <input id="loginPassword" type="password" required minlength="6" placeholder="กรอกรหัสผ่าน"
                                     class="w-full pl-10 pr-10 py-2.5 bg-retro-bg border-2 border-retro-ink rounded-lg text-sm focus:outline-none focus:bg-retro-paper focus:ring-2 focus:ring-retro-primary">
                                 <button type="button" onclick="togglePasswordVisibility()" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-retro-muted hover:text-retro-ink">
                                     <span id="eyeIcon" class="material-symbols-outlined text-lg">visibility</span>
@@ -841,6 +841,10 @@
             onSnapshot
         } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
+        const ADMIN_EMAILS = [
+            "YOUR_ADMIN_EMAIL@gmail.com"
+        ];
+
         const userFirebaseConfig = {
             apiKey: "AIzaSyDqqZrjTvR2u7rgG-_3NdUBKcfUvXYJiHY",
             authDomain: "folioquiz.firebaseapp.com",
@@ -861,19 +865,16 @@
         const db = getFirestore(app);
         const googleProvider = new GoogleAuthProvider();
 
-        const LOCAL_SUBJECTS_KEY = 'folioquiz_subjects_v1';
-        const LOCAL_HISTORY_KEY = 'folioquiz_history_v1';
-        const LOCAL_USER_KEY = 'folioquiz_active_user_v1';
-        const LOCAL_DELETED_SUBJECTS_KEY = 'folioquiz_deleted_subjects_v1';
-        const LOCAL_DELETED_HISTORY_KEY = 'folioquiz_deleted_history_v1';
+        const LOCAL_SUBJECTS_KEY = 'folioquiz_subjects_v2';
+        const LOCAL_DELETED_SUBJECTS_KEY = 'folioquiz_deleted_subjects_v2';
 
         let subjectsData = [];
-        let registeredUsers = [
-            { identifier: 'Admin', password: '140425', role: 'admin' }
-        ];
         let currentUser = null;
+        let currentUserUid = null;
+        let currentUserEmail = null;
         let authMode = 'login';
-        let firestoreListenersAttached = false;
+        let subjectsListenerAttached = false;
+        let unsubscribeHistoryListener = null;
 
         let selectedSubjectId = null;
         let selectedExamSetId = null;
@@ -909,6 +910,23 @@
 
         const THAI_OPTION_LABELS = ['ก', 'ข', 'ค', 'ง', 'จ', 'ฉ', 'ช', 'ซ', 'ฌ', 'ญ'];
 
+        function escapeHtml(value) {
+            if (value === null || value === undefined) return '';
+            return String(value)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function sanitizeIconName(iconName) {
+            if (typeof iconName === 'string' && /^[a-z0-9_]+$/i.test(iconName.trim())) {
+                return iconName.trim();
+            }
+            return 'folder';
+        }
+
         function stripOptionPrefix(text) {
             if (typeof text !== 'string') return '';
             return text.trim().replace(/^(?:[กขคงจฉชซฌญ]|[A-Za-z]|[0-9]+)\s*[\.\)\-:]\s*/, '').trim();
@@ -920,17 +938,45 @@
             return `${label}. ${clean}`;
         }
 
-        function loadLocalBackup() {
+        function formatUserDisplayName(user) {
+            if (!user) return '';
+            if (user.displayName) return user.displayName;
+            if (user.email) {
+                if (user.email.endsWith('@folioquiz.app')) {
+                    return user.email.slice(0, -'@folioquiz.app'.length);
+                }
+                return user.email;
+            }
+            return 'ผู้ใช้งาน';
+        }
+
+        function isCurrentUserAdmin() {
+            if (!currentUserUid || !currentUserEmail) return false;
+            return ADMIN_EMAILS.some(email => email.toLowerCase() === currentUserEmail.toLowerCase());
+        }
+
+        function cleanupLegacyLocalStorage() {
+            try {
+                localStorage.removeItem('folioquiz_history_v1');
+                localStorage.removeItem('folioquiz_active_user_v1');
+                localStorage.removeItem('folioquiz_deleted_history_v1');
+            } catch (e) {}
+        }
+
+        function getUserHistoryStorageKey(uid) {
+            return `folioquiz_history_v2_${uid}`;
+        }
+
+        function getUserDeletedHistoryStorageKey(uid) {
+            return `folioquiz_deleted_history_v2_${uid}`;
+        }
+
+        function loadLocalSubjectsBackup() {
             try {
                 const rawDelSubj = localStorage.getItem(LOCAL_DELETED_SUBJECTS_KEY);
                 if (rawDelSubj) {
                     const parsedDelS = JSON.parse(rawDelSubj);
                     if (Array.isArray(parsedDelS)) deletedSubjectIds = new Set(parsedDelS);
-                }
-                const rawDelHist = localStorage.getItem(LOCAL_DELETED_HISTORY_KEY);
-                if (rawDelHist) {
-                    const parsedDelH = JSON.parse(rawDelHist);
-                    if (Array.isArray(parsedDelH)) deletedHistoryIds = new Set(parsedDelH);
                 }
                 const rawSubjects = localStorage.getItem(LOCAL_SUBJECTS_KEY);
                 if (rawSubjects) {
@@ -939,7 +985,27 @@
                         subjectsData = parsed.filter(s => s && !deletedSubjectIds.has(s.subjectId));
                     }
                 }
-                const rawHistory = localStorage.getItem(LOCAL_HISTORY_KEY);
+            } catch (e) {}
+        }
+
+        function saveLocalSubjectsBackup() {
+            try {
+                localStorage.setItem(LOCAL_SUBJECTS_KEY, JSON.stringify(subjectsData));
+                localStorage.setItem(LOCAL_DELETED_SUBJECTS_KEY, JSON.stringify(Array.from(deletedSubjectIds)));
+            } catch (e) {}
+        }
+
+        function loadLocalUserHistoryBackup(uid) {
+            userHistoryRecords = [];
+            deletedHistoryIds = new Set();
+            if (!uid) return;
+            try {
+                const rawDelHist = localStorage.getItem(getUserDeletedHistoryStorageKey(uid));
+                if (rawDelHist) {
+                    const parsedDelH = JSON.parse(rawDelHist);
+                    if (Array.isArray(parsedDelH)) deletedHistoryIds = new Set(parsedDelH);
+                }
+                const rawHistory = localStorage.getItem(getUserHistoryStorageKey(uid));
                 if (rawHistory) {
                     const parsedH = JSON.parse(rawHistory);
                     if (Array.isArray(parsedH)) {
@@ -949,12 +1015,11 @@
             } catch (e) {}
         }
 
-        function saveLocalBackup() {
+        function saveLocalUserHistoryBackup() {
+            if (!currentUserUid) return;
             try {
-                localStorage.setItem(LOCAL_SUBJECTS_KEY, JSON.stringify(subjectsData));
-                localStorage.setItem(LOCAL_HISTORY_KEY, JSON.stringify(userHistoryRecords));
-                localStorage.setItem(LOCAL_DELETED_SUBJECTS_KEY, JSON.stringify(Array.from(deletedSubjectIds)));
-                localStorage.setItem(LOCAL_DELETED_HISTORY_KEY, JSON.stringify(Array.from(deletedHistoryIds)));
+                localStorage.setItem(getUserHistoryStorageKey(currentUserUid), JSON.stringify(userHistoryRecords));
+                localStorage.setItem(getUserDeletedHistoryStorageKey(currentUserUid), JSON.stringify(Array.from(deletedHistoryIds)));
             } catch (e) {}
         }
 
@@ -987,10 +1052,14 @@
             );
         }
 
+        function canAccessAdminPanel() {
+            return isAdminRouteAuthorized() && isCurrentUserAdmin();
+        }
+
         function updateAdminNavVisibility() {
             const adminBtn = document.getElementById('navAdminBtn');
             if (!adminBtn) return;
-            if (isAdminRouteAuthorized()) {
+            if (canAccessAdminPanel()) {
                 adminBtn.classList.remove('hidden');
                 adminBtn.classList.add('flex');
             } else {
@@ -999,9 +1068,9 @@
             }
         }
 
-        function attachFirestoreListeners() {
-            if (firestoreListenersAttached) return;
-            firestoreListenersAttached = true;
+        function attachSubjectsListener() {
+            if (subjectsListenerAttached) return;
+            subjectsListenerAttached = true;
 
             const subjectsCol = collection(db, 'artifacts', appId, 'public', 'data', 'subjects');
             onSnapshot(subjectsCol, (snapshot) => {
@@ -1009,7 +1078,7 @@
                 snapshot.forEach(docSnap => loaded.push(docSnap.data()));
 
                 subjectsData = mergeByKey(subjectsData, loaded, 'subjectId', deletedSubjectIds);
-                saveLocalBackup();
+                saveLocalSubjectsBackup();
 
                 if (subjectsData.length > 0 && (!selectedSubjectId || !subjectsData.some(s => s.subjectId === selectedSubjectId))) {
                     selectedSubjectId = subjectsData[0].subjectId;
@@ -1024,15 +1093,29 @@
                     renderAdminView();
                 }
             }, () => {});
+        }
 
-            const historyCol = collection(db, 'artifacts', appId, 'public', 'data', 'examHistory');
-            onSnapshot(historyCol, (snapshot) => {
+        function detachUserHistoryListener() {
+            if (typeof unsubscribeHistoryListener === 'function') {
+                unsubscribeHistoryListener();
+                unsubscribeHistoryListener = null;
+            }
+        }
+
+        function attachUserHistoryListener(uid) {
+            detachUserHistoryListener();
+            if (!uid) return;
+
+            loadLocalUserHistoryBackup(uid);
+
+            const historyCol = collection(db, 'artifacts', appId, 'users', uid, 'examHistory');
+            unsubscribeHistoryListener = onSnapshot(historyCol, (snapshot) => {
                 const loadedHistory = [];
                 snapshot.forEach(docSnap => loadedHistory.push(docSnap.data()));
 
                 userHistoryRecords = mergeByKey(userHistoryRecords, loadedHistory, 'attemptId', deletedHistoryIds);
                 userHistoryRecords.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
-                saveLocalBackup();
+                saveLocalUserHistoryBackup();
 
                 if (!document.getElementById('view-stats').classList.contains('hidden')) {
                     renderUserStatsView();
@@ -1041,63 +1124,101 @@
         }
 
         async function initFirebaseConnection() {
-            loadLocalBackup();
+            cleanupLegacyLocalStorage();
+            loadLocalSubjectsBackup();
 
             if (subjectsData.length > 0 && !selectedSubjectId) {
                 selectedSubjectId = subjectsData[0].subjectId;
                 selectedExamSetId = subjectsData[0].examSets?.[0]?.id || null;
             }
 
-            const savedUserSession = localStorage.getItem(LOCAL_USER_KEY);
-            if (savedUserSession) {
-                loginSuccess(savedUserSession, false);
-            }
-
-            attachFirestoreListeners();
+            attachSubjectsListener();
 
             onAuthStateChanged(auth, (user) => {
-                if (user && !user.isAnonymous && (user.email || user.displayName)) {
-                    const saved = localStorage.getItem(LOCAL_USER_KEY);
-                    if (saved) {
-                        loginSuccess(saved, false);
+                if (user && !user.isAnonymous) {
+                    currentUserUid = user.uid;
+                    currentUserEmail = user.email || null;
+                    currentUser = formatUserDisplayName(user);
+                    document.getElementById('currentUserDisplay').textContent = currentUser;
+                    attachUserHistoryListener(user.uid);
+                    updateAdminNavVisibility();
+
+                    const isAtLogin = !document.getElementById('view-login').classList.contains('hidden');
+                    if (isAtLogin) {
+                        if (canAccessAdminPanel()) {
+                            navigateTo('admin');
+                        } else {
+                            navigateTo('dashboard');
+                        }
                     }
+                } else {
+                    detachUserHistoryListener();
+                    currentUser = null;
+                    currentUserUid = null;
+                    currentUserEmail = null;
+                    userHistoryRecords = [];
+                    deletedHistoryIds = new Set();
+                    updateAdminNavVisibility();
+                    navigateTo('login');
                 }
             });
         }
 
         async function saveSubjectToFirestore(subjectObj) {
+            if (!isCurrentUserAdmin()) {
+                showToast('ไม่มีสิทธิ์แก้ไขคลังข้อสอบ', 'lock');
+                return false;
+            }
             deletedSubjectIds.delete(subjectObj.subjectId);
-            saveLocalBackup();
+            saveLocalSubjectsBackup();
             try {
                 await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'subjects', subjectObj.subjectId), subjectObj);
-            } catch (e) {}
+                return true;
+            } catch (e) {
+                showToast('บันทึกข้อมูลขึ้นฐานข้อมูลไม่สำเร็จ กรุณาตรวจสอบสิทธิ์ Firestore Rules', 'error');
+                return false;
+            }
         }
 
         async function removeSubjectFromFirestore(subjectId) {
+            if (!isCurrentUserAdmin()) {
+                showToast('ไม่มีสิทธิ์ลบรายวิชา', 'lock');
+                return false;
+            }
             deletedSubjectIds.add(subjectId);
             subjectsData = subjectsData.filter(s => s.subjectId !== subjectId);
-            saveLocalBackup();
+            saveLocalSubjectsBackup();
             try {
                 await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'subjects', subjectId));
-            } catch (e) {}
+                return true;
+            } catch (e) {
+                showToast('ลบข้อมูลบนฐานข้อมูลไม่สำเร็จ กรุณาตรวจสอบสิทธิ์ Firestore Rules', 'error');
+                return false;
+            }
         }
 
         async function saveExamAttemptRecord(recordObj) {
+            if (!currentUserUid) return;
             deletedHistoryIds.delete(recordObj.attemptId);
             userHistoryRecords.unshift(recordObj);
-            saveLocalBackup();
+            saveLocalUserHistoryBackup();
             try {
-                await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'examHistory', recordObj.attemptId), recordObj);
-            } catch (e) {}
+                await setDoc(doc(db, 'artifacts', appId, 'users', currentUserUid, 'examHistory', recordObj.attemptId), recordObj);
+            } catch (e) {
+                showToast('บันทึกสถิติลงฐานข้อมูลไม่สำเร็จ กรุณาตรวจสอบ Firestore Rules', 'warning');
+            }
         }
 
         async function removeExamAttemptFromFirestore(attemptId) {
+            if (!currentUserUid) return;
             deletedHistoryIds.add(attemptId);
             userHistoryRecords = userHistoryRecords.filter(r => r.attemptId !== attemptId);
-            saveLocalBackup();
+            saveLocalUserHistoryBackup();
             try {
-                await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'examHistory', attemptId));
-            } catch (e) {}
+                await deleteDoc(doc(db, 'artifacts', appId, 'users', currentUserUid, 'examHistory', attemptId));
+            } catch (e) {
+                showToast('ลบประวัติบนฐานข้อมูลไม่สำเร็จ', 'warning');
+            }
         }
 
         function openConfirmModal(title, message, onConfirmCallback) {
@@ -1149,8 +1270,12 @@
         }
 
         function navigateTo(viewName) {
-            if (viewName === 'admin' && !isAdminRouteAuthorized()) {
-                showToast('ระบบหลังบ้านเข้าได้เฉพาะลิงก์ /FolioQuiz/Admin เท่านั้น', 'lock');
+            if (viewName !== 'login' && !currentUserUid) {
+                viewName = 'login';
+            }
+
+            if (viewName === 'admin' && !canAccessAdminPanel()) {
+                showToast('ระบบหลังบ้านเข้าได้เฉพาะบัญชีผู้ดูแลผ่านลิงก์ /FolioQuiz/Admin เท่านั้น', 'lock');
                 return;
             }
 
@@ -1190,7 +1315,7 @@
         }
 
         function handleLogoClick() {
-            if (currentUser) {
+            if (currentUserUid) {
                 navigateTo('dashboard');
             } else {
                 navigateTo('login');
@@ -1229,104 +1354,84 @@
         async function handleGoogleSignIn() {
             try {
                 const result = await signInWithPopup(auth, googleProvider);
-                const userEmail = result.user?.email || result.user?.displayName || 'Gmail User';
-                loginSuccess(userEmail, true);
-                showToast(`เข้าสู่ระบบสำเร็จ : ${userEmail}`, 'check_circle');
+                const displayName = formatUserDisplayName(result.user);
+                showToast(`เข้าสู่ระบบสำเร็จ : ${displayName}`, 'check_circle');
             } catch (error) {
                 showToast('ไม่สามารถเปิดป๊อปอัป Google ได้ กรุณาตรวจสอบโดเมนใน Firebase Authentication', 'warning');
+            }
+        }
+
+        function getFirebaseAuthErrorMessage(errCode, mode) {
+            switch (errCode) {
+                case 'auth/email-already-in-use':
+                    return 'ชื่อผู้ใช้หรืออีเมลนี้ถูกใช้งานแล้ว';
+                case 'auth/weak-password':
+                    return 'รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร';
+                case 'auth/invalid-email':
+                    return 'รูปแบบชื่อผู้ใช้หรืออีเมลไม่ถูกต้อง';
+                case 'auth/invalid-credential':
+                case 'auth/wrong-password':
+                case 'auth/user-not-found':
+                    return 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง';
+                case 'auth/operation-not-allowed':
+                    return 'ระบบล็อกอินด้วยอีเมลและรหัสผ่านยังไม่ถูกเปิดใช้งานใน Firebase';
+                case 'auth/too-many-requests':
+                    return 'มีการลองเข้าสู่ระบบหลายครั้งเกินไป กรุณารอสักครู่แล้วลองใหม่';
+                default:
+                    return mode === 'register' ? 'ไม่สามารถสร้างบัญชีได้ กรุณาลองใหม่อีกครั้ง' : 'เข้าสู่ระบบไม่สำเร็จ กรุณาตรวจสอบข้อมูล';
             }
         }
 
         async function handleCredentialSubmit(e) {
             e.preventDefault();
             const identifier = document.getElementById('loginIdentifier').value.trim();
-            const password = document.getElementById('loginPassword').value.trim();
+            const password = document.getElementById('loginPassword').value;
 
             if (!identifier || !password) {
                 showToast('กรุณากรอกข้อมูลให้ครบถ้วน', 'warning');
                 return;
             }
 
-            if (authMode === 'login' && identifier.toLowerCase() === 'admin' && password === '140425') {
-                loginSuccess('Admin', true);
-                showToast('เข้าสู่ระบบด้วยบัญชี Admin สำเร็จ', 'verified');
+            if (password.length < 6) {
+                showToast('รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร', 'warning');
                 return;
             }
 
-            const emailFormatted = identifier.includes('@') ? identifier : `${identifier.toLowerCase()}@folioquiz.app`;
+            const emailFormatted = identifier.includes('@')
+                ? identifier.toLowerCase()
+                : `${identifier.toLowerCase().replace(/[^a-z0-9._-]/g, '')}@folioquiz.app`;
+
+            if (!identifier.includes('@') && emailFormatted === '@folioquiz.app') {
+                showToast('ชื่อผู้ใช้ต้องประกอบด้วยตัวอักษรภาษาอังกฤษหรือตัวเลข', 'warning');
+                return;
+            }
 
             if (authMode === 'register') {
                 try {
                     await createUserWithEmailAndPassword(auth, emailFormatted, password);
-                    loginSuccess(identifier, true);
                     showToast(`ตั้งชื่อผู้ใช้สำเร็จ : ${identifier}`, 'check_circle');
-                    return;
                 } catch (err) {
-                    const exists = registeredUsers.find(u => u.identifier.toLowerCase() === identifier.toLowerCase());
-                    if (exists) {
-                        showToast('ชื่อผู้ใช้นี้มีในระบบแล้ว', 'error');
-                        return;
-                    }
-                    registeredUsers.push({ identifier, password, role: 'user' });
-                    loginSuccess(identifier, true);
-                    showToast(`ตั้งชื่อผู้ใช้สำเร็จ : ${identifier}`, 'check_circle');
-                    return;
+                    showToast(getFirebaseAuthErrorMessage(err?.code, 'register'), 'error');
                 }
+                return;
             }
 
             try {
                 await signInWithEmailAndPassword(auth, emailFormatted, password);
-                loginSuccess(identifier, true);
                 showToast(`ยินดีต้อนรับ : ${identifier}`, 'verified');
             } catch (err) {
-                const matchedUser = registeredUsers.find(
-                    u => u.identifier.toLowerCase() === identifier.toLowerCase() && u.password === password
-                );
-                if (matchedUser) {
-                    loginSuccess(matchedUser.identifier, true);
-                    showToast(`ยินดีต้อนรับ : ${matchedUser.identifier}`, 'verified');
-                } else {
-                    showToast('ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง', 'error');
-                }
-            }
-        }
-
-        function loginSuccess(displayName, shouldRedirect = true) {
-            currentUser = displayName;
-            try {
-                localStorage.setItem(LOCAL_USER_KEY, displayName);
-            } catch (e) {}
-
-            document.getElementById('currentUserDisplay').textContent = displayName;
-
-            if (shouldRedirect) {
-                if (isAdminRouteAuthorized()) {
-                    navigateTo('admin');
-                } else {
-                    navigateTo('dashboard');
-                }
-            } else {
-                const isAtLogin = !document.getElementById('view-login').classList.contains('hidden');
-                if (isAtLogin) {
-                    if (isAdminRouteAuthorized()) {
-                        navigateTo('admin');
-                    } else {
-                        navigateTo('dashboard');
-                    }
-                }
+                showToast(getFirebaseAuthErrorMessage(err?.code, 'login'), 'error');
             }
         }
 
         async function logoutUser() {
-            currentUser = null;
-            try {
-                localStorage.removeItem(LOCAL_USER_KEY);
-            } catch (e) {}
             document.getElementById('loginPassword').value = '';
+            detachUserHistoryListener();
+            userHistoryRecords = [];
+            deletedHistoryIds = new Set();
             try {
                 await signOut(auth);
             } catch (e) {}
-            navigateTo('login');
             showToast('ออกจากระบบเรียบร้อยแล้ว', 'logout');
         }
 
@@ -1358,11 +1463,11 @@
                 card.innerHTML = `
                     <div class="flex items-start gap-3.5">
                         <div class="w-11 h-11 rounded-lg bg-retro-primary text-white border-2 border-retro-ink flex items-center justify-center shrink-0">
-                            <span class="material-symbols-outlined text-2xl">${subj.icon || 'folder'}</span>
+                            <span class="material-symbols-outlined text-2xl">${sanitizeIconName(subj.icon)}</span>
                         </div>
                         <div class="min-w-0">
-                            <h4 class="text-base sm:text-lg font-bold text-retro-ink leading-snug">${subj.subjectTitle}</h4>
-                            <p class="text-xs text-retro-muted mt-0.5">${subj.category || ''}</p>
+                            <h4 class="text-base sm:text-lg font-bold text-retro-ink leading-snug">${escapeHtml(subj.subjectTitle)}</h4>
+                            <p class="text-xs text-retro-muted mt-0.5">${escapeHtml(subj.category || '')}</p>
                         </div>
                     </div>
                     <div class="flex items-center justify-between pt-3 border-t border-dashed border-retro-ink/20 text-xs font-bold text-retro-ink">
@@ -1455,7 +1560,12 @@
 
             const topicDropdown = document.getElementById('topicSelectDropdown');
             const topics = Array.from(new Set((currentSet.questions || []).map(q => q.topic || 'ทั่วไป')));
-            topicDropdown.innerHTML = `<option value="ALL">ทุกเรื่องรวมกัน (${(currentSet.questions || []).length} ข้อ)</option>`;
+            topicDropdown.innerHTML = '';
+            const allOpt = document.createElement('option');
+            allOpt.value = 'ALL';
+            allOpt.textContent = `ทุกเรื่องรวมกัน (${(currentSet.questions || []).length} ข้อ)`;
+            topicDropdown.appendChild(allOpt);
+
             topics.forEach(t => {
                 const count = (currentSet.questions || []).filter(q => (q.topic || 'ทั่วไป') === t).length;
                 const opt = document.createElement('option');
@@ -1563,8 +1673,8 @@
             const orderLabel = orderMode === 'random' ? 'สุ่มข้อ' : (orderMode === 'topic' ? `ตามเรื่อง : ${selectedTopic}` : 'เรียงข้อ');
             const feedbackLabel = feedbackMode === 'instant' ? 'เฉลยในข้อเลย' : 'เฉลยหลังทำเสร็จ';
             document.getElementById('examModeBadgeContainer').innerHTML = `
-                <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-retro-cream border border-retro-ink">${orderLabel}</span>
-                <span class="text-[11px] font-bold px-2 py-0.5 rounded ${feedbackMode === 'instant' ? 'bg-retro-secondary text-white' : 'bg-retro-primary text-white'} border border-retro-ink">${feedbackLabel}</span>
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-retro-cream border border-retro-ink">${escapeHtml(orderLabel)}</span>
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded ${feedbackMode === 'instant' ? 'bg-retro-secondary text-white' : 'bg-retro-primary text-white'} border border-retro-ink">${escapeHtml(feedbackLabel)}</span>
             `;
 
             const slider = document.getElementById('questionRangeSlider');
@@ -1640,26 +1750,34 @@
 
         function buildExplanationHTML(q, userAnsIdx) {
             const isCorrect = userAnsIdx === q.answerIndex;
-            const correctChoiceText = formatOptionWithLabel(q.answerIndex, q.options[q.answerIndex]);
-            const correctReason = (q.optionExplanations && q.optionExplanations[q.answerIndex])
+            const correctChoiceText = escapeHtml(formatOptionWithLabel(q.answerIndex, q.options[q.answerIndex]));
+            const rawCorrectReason = (q.optionExplanations && q.optionExplanations[q.answerIndex])
                 ? q.optionExplanations[q.answerIndex]
                 : (q.explanation || 'เป็นคำตอบที่ถูกต้องตามหลักเกณฑ์');
+            const correctReason = escapeHtml(rawCorrectReason);
+            const extraExplanation = (q.explanation && q.explanation !== rawCorrectReason)
+                ? `<p class="mt-1 text-retro-muted">สรุปเพิ่มเติม : ${escapeHtml(q.explanation)}</p>`
+                : '';
 
             if (isCorrect) {
                 return `
                     <div class="p-3 rounded-lg bg-[#E5F2EA] border border-retro-secondary text-retro-ink">
                         <p class="font-bold text-retro-secondary">ทำไมข้อ ${correctChoiceText} ถึงถูกต้อง :</p>
                         <p class="mt-0.5">${correctReason}</p>
-                        ${q.explanation && q.explanation !== correctReason ? `<p class="mt-1 text-retro-muted">สรุปเพิ่มเติม : ${q.explanation}</p>` : ''}
+                        ${extraExplanation}
                     </div>
                 `;
             } else {
-                const wrongChoiceText = userAnsIdx !== null && userAnsIdx !== undefined
-                    ? formatOptionWithLabel(userAnsIdx, q.options[userAnsIdx])
-                    : 'ไม่ได้เลือกคำตอบ';
-                const wrongReason = (userAnsIdx !== null && userAnsIdx !== undefined && q.optionExplanations && q.optionExplanations[userAnsIdx])
-                    ? q.optionExplanations[userAnsIdx]
-                    : 'ตัวเลือกนี้ไม่ตรงตามเงื่อนไขของโจทย์';
+                const wrongChoiceText = escapeHtml(
+                    userAnsIdx !== null && userAnsIdx !== undefined
+                        ? formatOptionWithLabel(userAnsIdx, q.options[userAnsIdx])
+                        : 'ไม่ได้เลือกคำตอบ'
+                );
+                const wrongReason = escapeHtml(
+                    (userAnsIdx !== null && userAnsIdx !== undefined && q.optionExplanations && q.optionExplanations[userAnsIdx])
+                        ? q.optionExplanations[userAnsIdx]
+                        : 'ตัวเลือกนี้ไม่ตรงตามเงื่อนไขของโจทย์'
+                );
 
                 return `
                     <div class="space-y-2">
@@ -1670,7 +1788,7 @@
                         <div class="p-3 rounded-lg bg-[#E5F2EA] border border-retro-secondary text-retro-ink">
                             <p class="font-bold text-retro-secondary">ทำไมข้อที่ถูก (${correctChoiceText}) ถึงถูกต้อง :</p>
                             <p class="mt-0.5">${correctReason}</p>
-                            ${q.explanation && q.explanation !== correctReason ? `<p class="mt-1 text-retro-muted">อธิบายเพิ่มเติม : ${q.explanation}</p>` : ''}
+                            ${extraExplanation}
                         </div>
                     </div>
                 `;
@@ -1718,7 +1836,7 @@
 
             document.getElementById('questionTopicBadge').innerHTML = `
                 <span class="material-symbols-outlined text-sm">bookmark</span>
-                <span>หมวดเรื่อง : ${currentQ.topic || 'ทั่วไป'}</span>
+                <span>หมวดเรื่อง : ${escapeHtml(currentQ.topic || 'ทั่วไป')}</span>
             `;
             document.getElementById('questionChoicesCountHint').textContent = `ตัวเลือก : ${currentQ.options.length} ข้อ`;
             document.getElementById('questionPromptText').textContent = `ข้อที่ ${idx + 1}. ${currentQ.q}`;
@@ -1770,9 +1888,9 @@
                 optionBtn.innerHTML = `
                     <div class="flex items-center gap-3 min-w-0">
                         <span class="w-8 h-8 rounded-lg border-2 flex items-center justify-center font-bold text-sm shrink-0 ${badgeClass}">
-                            ${badgeLetter}
+                            ${escapeHtml(badgeLetter)}
                         </span>
-                        <span class="text-sm sm:text-base font-medium leading-snug break-words">${cleanOptionText}</span>
+                        <span class="text-sm sm:text-base font-medium leading-snug break-words">${escapeHtml(cleanOptionText)}</span>
                     </div>
                     <div class="shrink-0">
                         ${rightStatusIcon}
@@ -1839,7 +1957,8 @@
 
             const attemptRecord = {
                 attemptId: 'att-' + Date.now(),
-                user: currentUser || 'ผู้ใช้งานทั่วไป',
+                uid: currentUserUid,
+                user: currentUser || 'ผู้ใช้งาน',
                 subjectTitle: activeSession.examCategory,
                 examTitle: activeSession.examTitle,
                 setLabel: activeSession.setLabel || '',
@@ -1871,21 +1990,21 @@
             activeSession.questions.forEach((q, idx) => {
                 const userAns = activeSession.userAnswers[idx];
                 const isCorrect = userAns === q.answerIndex;
-                const userAnsText = userAns !== null ? formatOptionWithLabel(userAns, q.options[userAns]) : 'ไม่ได้เลือกคำตอบ';
-                const correctAnsText = formatOptionWithLabel(q.answerIndex, q.options[q.answerIndex]);
+                const userAnsText = escapeHtml(userAns !== null ? formatOptionWithLabel(userAns, q.options[userAns]) : 'ไม่ได้เลือกคำตอบ');
+                const correctAnsText = escapeHtml(formatOptionWithLabel(q.answerIndex, q.options[q.answerIndex]));
 
                 const item = document.createElement('div');
                 item.className = 'retro-card-sm p-4 sm:p-5 space-y-3';
                 item.innerHTML = `
                     <div class="flex items-start justify-between gap-2">
                         <span class="text-xs font-bold px-2 py-0.5 rounded border border-retro-ink bg-retro-cream">
-                            ข้อที่ ${idx + 1} • ${q.topic || 'ทั่วไป'}
+                            ข้อที่ ${idx + 1} • ${escapeHtml(q.topic || 'ทั่วไป')}
                         </span>
                         <span class="text-xs font-bold px-2.5 py-0.5 rounded border border-retro-ink ${isCorrect ? 'bg-retro-secondary text-white' : 'bg-retro-danger text-white'}">
                             ${isCorrect ? 'ตอบถูก' : 'ตอบผิด'}
                         </span>
                     </div>
-                    <p class="font-bold text-sm sm:text-base text-retro-ink">${q.q}</p>
+                    <p class="font-bold text-sm sm:text-base text-retro-ink">${escapeHtml(q.q)}</p>
                     <div class="text-xs sm:text-sm space-y-1 bg-retro-bg p-3 rounded-lg border border-retro-ink/40">
                         <p><strong>คำตอบของคุณ :</strong> <span class="${isCorrect ? 'text-retro-secondary font-bold' : 'text-retro-danger font-bold'}">${userAnsText}</span></p>
                         <p><strong>คำตอบที่ถูกต้อง :</strong> <span class="text-retro-secondary font-bold">${correctAnsText}</span></p>
@@ -1905,13 +2024,11 @@
         }
 
         function renderUserStatsView() {
-            const activeUsername = currentUser || 'Admin';
+            const activeUsername = currentUser || 'ผู้ใช้งาน';
             document.getElementById('statsUsernameLabel').textContent = activeUsername;
             document.getElementById('statsAttemptDetailBox').classList.add('hidden');
 
-            const myRecords = userHistoryRecords.filter(
-                r => (r.user || '').toLowerCase() === activeUsername.toLowerCase()
-            );
+            const myRecords = userHistoryRecords;
 
             const clearAllBtn = document.getElementById('clearAllUserHistoryBtn');
             if (myRecords.length > 0) {
@@ -1959,28 +2076,32 @@
                 card.innerHTML = `
                     <div class="space-y-1">
                         <div class="flex flex-wrap items-center gap-2">
-                            <span class="text-xs font-bold px-2 py-0.5 rounded bg-retro-primary text-white border border-retro-ink">${rec.subjectTitle}</span>
-                            <span class="text-xs text-retro-muted font-semibold">${rec.dateString}</span>
+                            <span class="text-xs font-bold px-2 py-0.5 rounded bg-retro-primary text-white border border-retro-ink">${escapeHtml(rec.subjectTitle)}</span>
+                            <span class="text-xs text-retro-muted font-semibold">${escapeHtml(rec.dateString)}</span>
                         </div>
-                        <h4 class="text-sm sm:text-base font-bold text-retro-ink">${rec.examTitle}</h4>
+                        <h4 class="text-sm sm:text-base font-bold text-retro-ink">${escapeHtml(rec.examTitle)}</h4>
                         <p class="text-xs text-retro-muted font-medium">
-                            โหมด : ${orderText} • ${feedbackText} • ${timeSpentText}
+                            โหมด : ${escapeHtml(orderText)} • ${escapeHtml(feedbackText)} • ${escapeHtml(timeSpentText)}
                         </p>
                     </div>
                     <div class="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0 border-t sm:border-t-0 pt-2 sm:pt-0 border-dashed border-retro-ink/20">
-                        <span class="text-base sm:text-lg font-bold text-retro-primary">${rec.score} / ${rec.total} (${rec.percent}%)</span>
+                        <span class="text-base sm:text-lg font-bold text-retro-primary">${Number(rec.score) || 0} / ${Number(rec.total) || 0} (${Number(rec.percent) || 0}%)</span>
                         <div class="flex items-center gap-2">
                             <span class="text-xs font-bold text-retro-secondary inline-flex items-center gap-0.5">
                                 <span>ดูรายละเอียด</span>
                                 <span class="material-symbols-outlined text-sm">chevron_right</span>
                             </span>
-                            <button type="button" onclick="window.requestDeleteSingleHistory(event, '${rec.attemptId}')" title="ลบประวัตินี้" class="retro-btn bg-retro-paper hover:bg-retro-danger hover:text-white text-retro-danger px-2 py-1 rounded text-xs font-bold inline-flex items-center gap-0.5">
+                            <button type="button" data-delete-history="1" title="ลบประวัตินี้" class="retro-btn bg-retro-paper hover:bg-retro-danger hover:text-white text-retro-danger px-2 py-1 rounded text-xs font-bold inline-flex items-center gap-0.5">
                                 <span class="material-symbols-outlined text-sm">delete</span>
                                 <span>ลบ</span>
                             </button>
                         </div>
                     </div>
                 `;
+                const deleteBtn = card.querySelector('[data-delete-history="1"]');
+                if (deleteBtn) {
+                    deleteBtn.addEventListener('click', (ev) => requestDeleteSingleHistory(ev, rec.attemptId));
+                }
                 listEl.appendChild(card);
             });
         }
@@ -2002,10 +2123,8 @@
         }
 
         function requestDeleteAllUserHistory() {
-            const activeUsername = currentUser || 'Admin';
-            const myRecords = userHistoryRecords.filter(
-                r => (r.user || '').toLowerCase() === activeUsername.toLowerCase()
-            );
+            const activeUsername = currentUser || 'ผู้ใช้งาน';
+            const myRecords = [...userHistoryRecords];
             if (myRecords.length === 0) return;
 
             openConfirmModal(
@@ -2036,19 +2155,21 @@
 
             (rec.details || []).forEach((qItem, idx) => {
                 const isCorrect = qItem.userAnswer === qItem.answerIndex;
-                const userAnsText = qItem.userAnswer !== null && qItem.userAnswer !== undefined
-                    ? formatOptionWithLabel(qItem.userAnswer, qItem.options[qItem.userAnswer])
-                    : 'ไม่ได้เลือกคำตอบ';
-                const correctAnsText = formatOptionWithLabel(qItem.answerIndex, qItem.options[qItem.answerIndex]);
+                const userAnsText = escapeHtml(
+                    qItem.userAnswer !== null && qItem.userAnswer !== undefined
+                        ? formatOptionWithLabel(qItem.userAnswer, qItem.options[qItem.userAnswer])
+                        : 'ไม่ได้เลือกคำตอบ'
+                );
+                const correctAnsText = escapeHtml(formatOptionWithLabel(qItem.answerIndex, qItem.options[qItem.answerIndex]));
 
                 const row = document.createElement('div');
                 row.className = 'retro-card-sm p-4 space-y-2 bg-retro-paper';
                 row.innerHTML = `
                     <div class="flex items-center justify-between">
-                        <span class="text-xs font-bold px-2 py-0.5 rounded bg-retro-cream border border-retro-ink">ข้อที่ ${idx + 1} • ${qItem.topic}</span>
+                        <span class="text-xs font-bold px-2 py-0.5 rounded bg-retro-cream border border-retro-ink">ข้อที่ ${idx + 1} • ${escapeHtml(qItem.topic || 'ทั่วไป')}</span>
                         <span class="text-xs font-bold px-2 py-0.5 rounded border border-retro-ink ${isCorrect ? 'bg-retro-secondary text-white' : 'bg-retro-danger text-white'}">${isCorrect ? 'ตอบถูก' : 'ตอบผิด'}</span>
                     </div>
-                    <p class="text-sm font-bold text-retro-ink">${qItem.q}</p>
+                    <p class="text-sm font-bold text-retro-ink">${escapeHtml(qItem.q)}</p>
                     <p class="text-xs"><strong>คำตอบที่เลือก :</strong> <span class="${isCorrect ? 'text-retro-secondary font-bold' : 'text-retro-danger font-bold'}">${userAnsText}</span> | <strong>เฉลย :</strong> <span class="text-retro-secondary font-bold">${correctAnsText}</span></p>
                     <div class="text-xs">
                         ${buildExplanationHTML(qItem, qItem.userAnswer)}
@@ -2138,7 +2259,8 @@
                 'ยืนยันการลบรายวิชา',
                 `คุณต้องการลบวิชา "${targetSubj.subjectTitle}" และชุดข้อสอบทั้งหมดในวิชานี้ (${targetSubj.examSets?.length || 0} ชุด) ใช่หรือไม่?`,
                 async () => {
-                    await removeSubjectFromFirestore(targetSubj.subjectId);
+                    const ok = await removeSubjectFromFirestore(targetSubj.subjectId);
+                    if (!ok) return;
                     if (subjectsData.length > 0) {
                         selectedSubjectId = subjectsData[0].subjectId;
                         selectedExamSetId = subjectsData[0].examSets?.[0]?.id || null;
@@ -2171,7 +2293,8 @@
                     } else {
                         selectedExamSetId = null;
                     }
-                    await saveSubjectToFirestore(targetSubj);
+                    const ok = await saveSubjectToFirestore(targetSubj);
+                    if (!ok) return;
                     renderAdminView();
                     renderDashboardSubjects();
                     showToast(`ลบชุดข้อสอบ "${targetSet.setLabel}" เรียบร้อยแล้ว`, 'delete');
@@ -2200,6 +2323,10 @@
         }
 
         async function createNewExamSetFromAdmin() {
+            if (!isCurrentUserAdmin()) {
+                showToast('ไม่มีสิทธิ์เพิ่มชุดข้อสอบ', 'lock');
+                return;
+            }
             const subjTitle = document.getElementById('newSubjectTitleInput').value.trim();
             const setLabel = document.getElementById('newExamSetLabelInput').value.trim();
 
@@ -2244,7 +2371,8 @@
             selectedSubjectId = targetSubj.subjectId;
             selectedExamSetId = newSetId;
 
-            await saveSubjectToFirestore(targetSubj);
+            const ok = await saveSubjectToFirestore(targetSubj);
+            if (!ok) return;
 
             document.getElementById('newSubjectTitleInput').value = '';
             document.getElementById('newExamSetLabelInput').value = '';
@@ -2266,32 +2394,37 @@
                 row.innerHTML = `
                     <div class="flex items-center gap-2">
                         <input type="radio" name="adminCorrectIndex" ${isCorrect ? 'checked' : ''}
-                            onchange="window.setAdminCorrectIdx(${idx})"
+                            data-correct-radio="1"
                             title="ตั้งเป็นข้อที่ถูกต้อง"
                             class="w-4 h-4 accent-[#3D6B58] cursor-pointer shrink-0">
                         <span class="w-7 h-7 rounded ${isCorrect ? 'bg-retro-secondary text-white' : 'bg-retro-cream text-retro-ink'} border border-retro-ink flex items-center justify-center text-xs font-bold shrink-0">
-                            ${labelChar}.
+                            ${escapeHtml(labelChar)}.
                         </span>
-                        <input type="text" required value="${optObj.text.replace(/"/g, '&quot;')}"
-                            oninput="window.updateAdminOptText(${idx}, this.value)"
-                            placeholder="ข้อความตัวเลือก ${labelChar}. (ไม่ต้องพิมพ์ ${labelChar}. นำหน้า)"
+                        <input type="text" required data-opt-text="1" value="${escapeHtml(optObj.text)}"
+                            placeholder="ข้อความตัวเลือก ${escapeHtml(labelChar)}. (ไม่ต้องพิมพ์ ${escapeHtml(labelChar)}. นำหน้า)"
                             class="flex-grow p-1.5 bg-retro-paper border border-retro-ink rounded text-sm">
                         <span class="text-[11px] font-bold px-2 py-0.5 rounded ${isCorrect ? 'bg-retro-secondary text-white' : 'bg-retro-danger/15 text-retro-danger'}">
                             ${isCorrect ? 'ข้อที่ถูก' : 'ข้อที่ผิด'}
                         </span>
                         ${adminBuilderOptions.length > 2 ? `
-                            <button type="button" onclick="window.removeAdminOptionAt(${idx})" class="text-retro-muted hover:text-retro-danger p-1">
+                            <button type="button" data-remove-opt="1" class="text-retro-muted hover:text-retro-danger p-1">
                                 <span class="material-symbols-outlined text-base">delete</span>
                             </button>
                         ` : ''}
                     </div>
                     <div class="pl-9">
-                        <input type="text" required value="${optObj.reason.replace(/"/g, '&quot;')}"
-                            oninput="window.updateAdminOptReason(${idx}, this.value)"
-                            placeholder="${isCorrect ? 'คำอธิบายว่าทำไมตัวเลือก ' + labelChar + '. ถึงถูกต้อง *' : 'คำอธิบายว่าทำไมตัวเลือก ' + labelChar + '. ถึงผิด *'}"
+                        <input type="text" required data-opt-reason="1" value="${escapeHtml(optObj.reason)}"
+                            placeholder="${isCorrect ? 'คำอธิบายว่าทำไมตัวเลือก ' + escapeHtml(labelChar) + '. ถึงถูกต้อง *' : 'คำอธิบายว่าทำไมตัวเลือก ' + escapeHtml(labelChar) + '. ถึงผิด *'}"
                             class="w-full p-1.5 bg-retro-paper border border-retro-ink/60 rounded text-xs">
                     </div>
                 `;
+                row.querySelector('[data-correct-radio="1"]').addEventListener('change', () => setAdminCorrectIdx(idx));
+                row.querySelector('[data-opt-text="1"]').addEventListener('input', (ev) => updateAdminOptText(idx, ev.target.value));
+                row.querySelector('[data-opt-reason="1"]').addEventListener('input', (ev) => updateAdminOptReason(idx, ev.target.value));
+                const removeBtn = row.querySelector('[data-remove-opt="1"]');
+                if (removeBtn) {
+                    removeBtn.addEventListener('click', () => removeAdminOptionAt(idx));
+                }
                 list.appendChild(row);
             });
         }
@@ -2338,6 +2471,10 @@
 
         async function handleAdminAddQuestion(e) {
             e.preventDefault();
+            if (!isCurrentUserAdmin()) {
+                showToast('ไม่มีสิทธิ์เพิ่มข้อสอบ', 'lock');
+                return;
+            }
             const targetSubj = subjectsData.find(s => s.subjectId === selectedSubjectId);
             const targetSet = getCurrentSelectedExamSet();
             if (!targetSubj || !targetSet) {
@@ -2365,7 +2502,8 @@
                 explanation
             });
 
-            await saveSubjectToFirestore(targetSubj);
+            const ok = await saveSubjectToFirestore(targetSubj);
+            if (!ok) return;
 
             document.getElementById('adminQuestionPrompt').value = '';
             document.getElementById('adminQuestionExplanation').value = '';
@@ -2394,13 +2532,14 @@
                 div.className = 'p-2.5 bg-retro-bg border border-retro-ink rounded-lg flex items-start justify-between gap-2 text-xs';
                 div.innerHTML = `
                     <div class="min-w-0">
-                        <p class="font-bold text-retro-ink truncate">${idx + 1}. ${q.q}</p>
-                        <p class="text-retro-muted">หมวด : ${q.topic || 'ทั่วไป'} • ${q.options.length} ตัวเลือก</p>
+                        <p class="font-bold text-retro-ink truncate">${idx + 1}. ${escapeHtml(q.q)}</p>
+                        <p class="text-retro-muted">หมวด : ${escapeHtml(q.topic || 'ทั่วไป')} • ${q.options.length} ตัวเลือก</p>
                     </div>
-                    <button type="button" onclick="window.deleteQuestionFromAdmin(${idx})" class="text-retro-muted hover:text-retro-danger shrink-0">
+                    <button type="button" data-del-q="1" class="text-retro-muted hover:text-retro-danger shrink-0">
                         <span class="material-symbols-outlined text-base">delete</span>
                     </button>
                 `;
+                div.querySelector('[data-del-q="1"]').addEventListener('click', () => deleteQuestionFromAdmin(idx));
                 listEl.appendChild(div);
             });
         }
@@ -2417,7 +2556,8 @@
                 `คุณต้องการลบข้อที่ ${qIdx + 1} : "${targetQ.q}" ใช่หรือไม่?`,
                 async () => {
                     targetSet.questions.splice(qIdx, 1);
-                    await saveSubjectToFirestore(targetSubj);
+                    const ok = await saveSubjectToFirestore(targetSubj);
+                    if (!ok) return;
                     renderAdminView();
                     showToast('ลบข้อสอบเรียบร้อยแล้ว', 'delete');
                 }
@@ -2426,6 +2566,18 @@
 
         function copyPatternTemplate() {
             const text = document.getElementById('patternCodePreview').textContent;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).then(() => {
+                    showToast('คัดลอกแพตเทิร์น JSON แล้ว', 'content_copy');
+                }).catch(() => {
+                    fallbackCopyText(text);
+                });
+            } else {
+                fallbackCopyText(text);
+            }
+        }
+
+        function fallbackCopyText(text) {
             const tempInput = document.createElement('textarea');
             tempInput.value = text;
             document.body.appendChild(tempInput);
@@ -2436,6 +2588,10 @@
         }
 
         async function importExamFromJsonPattern() {
+            if (!isCurrentUserAdmin()) {
+                showToast('ไม่มีสิทธิ์นำเข้าข้อสอบ', 'lock');
+                return;
+            }
             const raw = document.getElementById('jsonImportTextarea').value.trim();
             if (!raw) {
                 showToast('กรุณาวางโค้ด JSON ก่อนนำเข้า', 'warning');
@@ -2496,7 +2652,8 @@
 
                 selectedSubjectId = targetSubj.subjectId;
                 selectedExamSetId = newSetId;
-                await saveSubjectToFirestore(targetSubj);
+                const ok = await saveSubjectToFirestore(targetSubj);
+                if (!ok) return;
 
                 document.getElementById('jsonImportTextarea').value = '';
                 renderAdminView();
@@ -2552,7 +2709,7 @@
 
         window.addEventListener('hashchange', () => {
             updateAdminNavVisibility();
-            if (isAdminRouteAuthorized() && currentUser) {
+            if (canAccessAdminPanel()) {
                 navigateTo('admin');
             }
         });
