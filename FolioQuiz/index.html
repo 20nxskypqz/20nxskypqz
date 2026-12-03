@@ -583,7 +583,7 @@
                 <div>
                     <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-retro-cream border border-retro-ink text-xs font-bold mb-2">
                         <span class="material-symbols-outlined text-sm text-retro-navy">admin_panel_settings</span>
-                        <span>/FolioQuiz/Admin</span>
+                        <span>ผู้ดูแลระบบ</span>
                     </div>
                     <h2 class="text-xl sm:text-2xl font-bold text-retro-ink">ระบบจัดการคลังข้อสอบหลังบ้าน</h2>
                 </div>
@@ -1038,28 +1038,10 @@
             return Array.from(map.values());
         }
 
-        function isAdminRouteAuthorized() {
-            const path = window.location.pathname || '';
-            const hash = window.location.hash || '';
-            const search = window.location.search || '';
-            return (
-                path.includes('/FolioQuiz/Admin') ||
-                hash.includes('/FolioQuiz/Admin') ||
-                search.includes('/FolioQuiz/Admin') ||
-                path.endsWith('/Admin') ||
-                path.endsWith('/Admin/') ||
-                path.endsWith('/Admin/index.html')
-            );
-        }
-
-        function canAccessAdminPanel() {
-            return isAdminRouteAuthorized() && isCurrentUserAdmin();
-        }
-
         function updateAdminNavVisibility() {
             const adminBtn = document.getElementById('navAdminBtn');
             if (!adminBtn) return;
-            if (canAccessAdminPanel()) {
+            if (isCurrentUserAdmin()) {
                 adminBtn.classList.remove('hidden');
                 adminBtn.classList.add('flex');
             } else {
@@ -1145,11 +1127,7 @@
 
                     const isAtLogin = !document.getElementById('view-login').classList.contains('hidden');
                     if (isAtLogin) {
-                        if (canAccessAdminPanel()) {
-                            navigateTo('admin');
-                        } else {
-                            navigateTo('dashboard');
-                        }
+                        navigateTo('dashboard');
                     }
                 } else {
                     detachUserHistoryListener();
@@ -1274,8 +1252,8 @@
                 viewName = 'login';
             }
 
-            if (viewName === 'admin' && !canAccessAdminPanel()) {
-                showToast('ระบบหลังบ้านเข้าได้เฉพาะบัญชีผู้ดูแลผ่านลิงก์ /FolioQuiz/Admin เท่านั้น', 'lock');
+            if (viewName === 'admin' && !isCurrentUserAdmin()) {
+                showToast('ระบบหลังบ้านเข้าได้เฉพาะบัญชีผู้ดูแลระบบเท่านั้น', 'lock');
                 return;
             }
 
@@ -2705,13 +2683,6 @@
             importExamFromJsonPattern,
             closeConfirmModal,
             executeConfirmedDelete
-        });
-
-        window.addEventListener('hashchange', () => {
-            updateAdminNavVisibility();
-            if (canAccessAdminPanel()) {
-                navigateTo('admin');
-            }
         });
 
         window.onload = function () {
