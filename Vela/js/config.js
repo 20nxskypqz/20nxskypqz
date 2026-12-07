@@ -1,4 +1,4 @@
-export const APP_VERSION = 'v0.26.12.07.3';
+export const APP_VERSION = 'v0.26.12.07.5';
 
 export const FIREBASE_CONFIG = {
   apiKey: 'AIzaSyCvRul6OMC1mJo7M8-4-FDhjBb5y78hiRI',
@@ -14,3 +14,14 @@ export const DEFAULT_CATEGORIES = [
   { name: 'เรียน', color: '#FF6411', isDefault: true },
   { name: 'สอบ', color: '#111111', isDefault: true }
 ];
+
+export const DEFAULT_PROFILE = {
+  theme: 'light',
+  startView: 'month',
+  weekStart: 0,
+  timeFormat: '24',
+  yearFormat: 'be',
+  showHolidays: true,
+  showLunar: true,
+  notificationsEnabled: false
+};
