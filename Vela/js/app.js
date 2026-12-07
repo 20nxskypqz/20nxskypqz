@@ -1,5 +1,11 @@
 import { APP_VERSION } from './config.js';
-import { loginWithGoogle, logoutUser, watchAuth, hashPin } from './auth.js';
+import {
+  loginWithGoogle,
+  loginWithEmail,
+  registerWithEmail,
+  logoutUser,
+  watchAuth
+} from './auth.js';
 import {
   getUserProfile,
   updateUserProfile,
@@ -15,8 +21,7 @@ import { THAI_MONTHS, formatDateKey, getThaiHoliday, getLunarInfo } from './thai
 const state = {
   user: null,
   profile: null,
-  pinUnlocked: false,
-  pinMode: 'verify',
+  authMode: 'login',
   currentMonth: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
   selectedDate: formatDateKey(new Date()),
   categories: [],
@@ -28,15 +33,18 @@ const state = {
 
 const dom = {
   loginScreen: document.getElementById('loginScreen'),
+  loginVersion: document.getElementById('loginVersion'),
   googleLoginBtn: document.getElementById('googleLoginBtn'),
+  authTabLogin: document.getElementById('authTabLogin'),
+  authTabRegister: document.getElementById('authTabRegister'),
+  emailAuthForm: document.getElementById('emailAuthForm'),
+  authEmail: document.getElementById('authEmail'),
+  authPassword: document.getElementById('authPassword'),
+  togglePasswordBtn: document.getElementById('togglePasswordBtn'),
+  togglePasswordIcon: document.getElementById('togglePasswordIcon'),
+  emailAuthSubmitIcon: document.getElementById('emailAuthSubmitIcon'),
+  emailAuthSubmitText: document.getElementById('emailAuthSubmitText'),
   loginError: document.getElementById('loginError'),
-  pinScreen: document.getElementById('pinScreen'),
-  pinTitle: document.getElementById('pinTitle'),
-  pinSubtitle: document.getElementById('pinSubtitle'),
-  pinForm: document.getElementById('pinForm'),
-  pinInput: document.getElementById('pinInput'),
-  pinError: document.getElementById('pinError'),
-  pinCancelBtn: document.getElementById('pinCancelBtn'),
   appShell: document.getElementById('appShell'),
   appVersion: document.getElementById('appVersion'),
   syncStatus: document.getElementById('syncStatus'),
@@ -44,7 +52,8 @@ const dom = {
   todayBtn: document.getElementById('todayBtn'),
   nextMonthBtn: document.getElementById('nextMonthBtn'),
   themeToggleBtn: document.getElementById('themeToggleBtn'),
-  pinSetupBtn: document.getElementById('pinSetupBtn'),
+  themeToggleIcon: document.getElementById('themeToggleIcon'),
+  themeToggleText: document.getElementById('themeToggleText'),
   logoutBtn: document.getElementById('logoutBtn'),
   monthYearTitle: document.getElementById('monthYearTitle'),
   quickAddBtn: document.getElementById('quickAddBtn'),
@@ -78,6 +87,7 @@ const dom = {
 };
 
 dom.appVersion.textContent = APP_VERSION;
+dom.loginVersion.textContent = APP_VERSION;
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -99,8 +109,39 @@ function sanitizeUrl(raw) {
 function applyTheme(theme) {
   const isDark = theme === 'dark';
   document.documentElement.classList.toggle('dark', isDark);
-  dom.themeToggleBtn.textContent = isDark ? 'โหมดสว่าง' : 'โหมดมืด';
+  dom.themeToggleText.textContent = isDark ? 'โหมดสว่าง' : 'โหมดมืด';
+  dom.themeToggleIcon.textContent = isDark ? 'light_mode' : 'dark_mode';
   localStorage.setItem('vela_theme', theme);
+}
+
+function setAuthMode(mode) {
+  state.authMode = mode;
+  const isLogin = mode === 'login';
+  dom.loginError.classList.add('hidden');
+
+  dom.authTabLogin.className = isLogin
+    ? 'py-1.5 rounded-lg text-sm font-semibold bg-brand text-white border border-black transition'
+    : 'py-1.5 rounded-lg text-sm font-semibold text-neutral-600 dark:text-neutral-300 border border-transparent transition';
+
+  dom.authTabRegister.className = !isLogin
+    ? 'py-1.5 rounded-lg text-sm font-semibold bg-brand text-white border border-black transition'
+    : 'py-1.5 rounded-lg text-sm font-semibold text-neutral-600 dark:text-neutral-300 border border-transparent transition';
+
+  dom.emailAuthSubmitText.textContent = isLogin ? 'เข้าสู่ระบบ' : 'สร้างบัญชีใหม่';
+  dom.emailAuthSubmitIcon.textContent = isLogin ? 'login' : 'person_add';
+  dom.authPassword.autocomplete = isLogin ? 'current-password' : 'new-password';
+}
+
+function mapAuthError(code) {
+  const errors = {
+    'auth/invalid-credential': 'อีเมลหรือรหัสผ่านไม่ถูกต้อง',
+    'auth/email-already-in-use': 'อีเมลนี้ถูกใช้งานแล้ว',
+    'auth/weak-password': 'รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร',
+    'auth/invalid-email': 'รูปแบบอีเมลไม่ถูกต้อง',
+    'auth/operation-not-allowed': 'ยังไม่ได้เปิดใช้งาน Email/Password ใน Firebase',
+    'auth/popup-closed-by-user': 'ยกเลิกการเข้าสู่ระบบด้วย Google'
+  };
+  return errors[code] || 'ไม่สามารถดำเนินการได้ กรุณาลองใหม่';
 }
 
 function updateOnlineStatus() {
@@ -114,26 +155,8 @@ updateOnlineStatus();
 const savedTheme = localStorage.getItem('vela_theme') || 'light';
 applyTheme(savedTheme);
 
-function openPinScreen(mode) {
-  state.pinMode = mode;
-  dom.pinInput.value = '';
-  dom.pinError.classList.add('hidden');
-  if (mode === 'setup') {
-    dom.pinTitle.textContent = 'ตั้งรหัส PIN ส่วนตัว';
-    dom.pinSubtitle.textContent = 'กำหนดตัวเลข 4-6 หลัก';
-    dom.pinCancelBtn.classList.remove('hidden');
-  } else {
-    dom.pinTitle.textContent = 'ใส่รหัส PIN';
-    dom.pinSubtitle.textContent = 'กรอกรหัส 4-6 หลักเพื่อเข้าใช้งาน';
-    dom.pinCancelBtn.classList.add('hidden');
-  }
-  dom.pinScreen.classList.remove('hidden');
-  dom.pinInput.focus();
-}
-
 function showMainApp() {
   dom.loginScreen.classList.add('hidden');
-  dom.pinScreen.classList.add('hidden');
   dom.appShell.classList.remove('hidden');
   renderCalendar();
   renderDayPanel();
@@ -420,6 +443,32 @@ function closeItemModal() {
   dom.itemModal.classList.add('hidden');
 }
 
+dom.authTabLogin.addEventListener('click', () => setAuthMode('login'));
+dom.authTabRegister.addEventListener('click', () => setAuthMode('register'));
+
+dom.togglePasswordBtn.addEventListener('click', () => {
+  const isPassword = dom.authPassword.type === 'password';
+  dom.authPassword.type = isPassword ? 'text' : 'password';
+  dom.togglePasswordIcon.textContent = isPassword ? 'visibility_off' : 'visibility';
+});
+
+dom.emailAuthForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  dom.loginError.classList.add('hidden');
+  const email = dom.authEmail.value.trim();
+  const password = dom.authPassword.value;
+  try {
+    if (state.authMode === 'login') {
+      await loginWithEmail(email, password);
+    } else {
+      await registerWithEmail(email, password);
+    }
+  } catch (err) {
+    dom.loginError.textContent = mapAuthError(err.code);
+    dom.loginError.classList.remove('hidden');
+  }
+});
+
 dom.typeButtons.forEach((btn) => {
   btn.addEventListener('click', () => setActiveType(btn.dataset.type));
 });
@@ -496,45 +545,12 @@ dom.themeToggleBtn.addEventListener('click', () => {
   if (state.user) updateUserProfile(state.user.uid, { theme: next });
 });
 
-dom.pinSetupBtn.addEventListener('click', () => openPinScreen('setup'));
-dom.pinCancelBtn.addEventListener('click', () => dom.pinScreen.classList.add('hidden'));
-
-dom.pinForm.addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const rawPin = dom.pinInput.value.trim();
-  if (!/^\d{4,6}$/.test(rawPin)) {
-    dom.pinError.textContent = 'กรุณากรอกตัวเลข 4-6 หลัก';
-    dom.pinError.classList.remove('hidden');
-    return;
-  }
-
-  const hashed = await hashPin(rawPin, state.user.uid);
-
-  if (state.pinMode === 'setup') {
-    await updateUserProfile(state.user.uid, { pinHash: hashed });
-    state.profile.pinHash = hashed;
-    state.pinUnlocked = true;
-    dom.pinSetupBtn.textContent = 'เปลี่ยน PIN';
-    dom.pinScreen.classList.add('hidden');
-    return;
-  }
-
-  if (hashed === state.profile.pinHash) {
-    state.pinUnlocked = true;
-    showMainApp();
-  } else {
-    dom.pinError.textContent = 'รหัส PIN ไม่ถูกต้อง';
-    dom.pinError.classList.remove('hidden');
-    dom.pinInput.value = '';
-  }
-});
-
 dom.googleLoginBtn.addEventListener('click', async () => {
   dom.loginError.classList.add('hidden');
   try {
     await loginWithGoogle();
-  } catch {
-    dom.loginError.textContent = 'ไม่สามารถเข้าสู่ระบบได้ กรุณาลองใหม่';
+  } catch (err) {
+    dom.loginError.textContent = mapAuthError(err.code);
     dom.loginError.classList.remove('hidden');
   }
 });
@@ -542,7 +558,6 @@ dom.googleLoginBtn.addEventListener('click', async () => {
 dom.logoutBtn.addEventListener('click', async () => {
   if (state.unsubCategories) state.unsubCategories();
   if (state.unsubItems) state.unsubItems();
-  state.pinUnlocked = false;
   await logoutUser();
 });
 
@@ -550,7 +565,6 @@ watchAuth(async (user) => {
   if (!user) {
     state.user = null;
     dom.appShell.classList.add('hidden');
-    dom.pinScreen.classList.add('hidden');
     dom.loginScreen.classList.remove('hidden');
     return;
   }
@@ -558,7 +572,6 @@ watchAuth(async (user) => {
   state.user = user;
   state.profile = await getUserProfile(user.uid);
   if (state.profile.theme) applyTheme(state.profile.theme);
-  dom.pinSetupBtn.textContent = state.profile.pinHash ? 'เปลี่ยน PIN' : 'ตั้ง PIN';
 
   await ensureDefaultCategories(user.uid);
 
@@ -578,11 +591,5 @@ watchAuth(async (user) => {
     renderDayPanel();
   });
 
-  if (state.profile.pinHash && !state.pinUnlocked) {
-    dom.loginScreen.classList.add('hidden');
-    dom.appShell.classList.add('hidden');
-    openPinScreen('verify');
-  } else {
-    showMainApp();
-  }
+  showMainApp();
 });
