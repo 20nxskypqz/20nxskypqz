@@ -1,0 +1,24 @@
+* {
+  font-family: 'Sarabun', sans-serif;
+}
+
+.calendar-cell {
+  min-height: 76px;
+}
+
+@media (min-width: 640px) {
+  .calendar-cell {
+    min-height: 98px;
+  }
+}
+
+.type-btn-active {
+  background-color: #FF6411;
+  color: #FFFFFF;
+  border-color: #FF6411;
+}
+
+.dark .type-btn-active {
+  background-color: #F77831;
+  border-color: #F77831;
+}
