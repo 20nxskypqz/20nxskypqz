@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="th" class="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Vela</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Sarabun', 'sans-serif']
+          },
+          colors: {
+            brand: '#FF6411',
+            brandSoft: '#F77831'
+          }
+        }
+      }
+    };
+  </script>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="bg-white text-black dark:bg-[#0D0D0D] dark:text-white min-h-screen antialiased selection:bg-brand selection:text-white">
+
+  <section id="loginScreen" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-white dark:bg-[#0D0D0D] p-6">
+    <div class="w-full max-w-sm border border-neutral-200 dark:border-neutral-800 rounded-2xl p-8 text-center">
+      <div class="w-12 h-12 mx-auto mb-4 rounded-xl bg-brand text-white flex items-center justify-center text-2xl font-bold">V</div>
+      <h1 class="text-3xl font-bold tracking-tight">Vela</h1>
+      <p class="text-sm text-neutral-500 dark:text-neutral-400 mt-1 mb-6">v0.26.12.07.1</p>
+      <button id="googleLoginBtn" type="button" class="w-full py-3 px-4 rounded-xl bg-black text-white dark:bg-white dark:text-black font-medium hover:opacity-90 transition">
+        เข้าสู่ระบบด้วย Google
+      </button>
+      <p id="loginError" class="text-xs text-brand mt-3 hidden"></p>
+    </div>
+  </section>
+
+  <section id="pinScreen" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-white dark:bg-[#0D0D0D] p-6">
+    <div class="w-full max-w-xs border border-neutral-200 dark:border-neutral-800 rounded-2xl p-8 text-center">
+      <h2 id="pinTitle" class="text-xl font-bold mb-2">ใส่รหัส PIN</h2>
+      <p id="pinSubtitle" class="text-sm text-neutral-500 dark:text-neutral-400 mb-6">กรอกรหัส 4-6 หลักเพื่อปลดล็อก</p>
+      <form id="pinForm" class="space-y-4">
+        <input id="pinInput" type="password" inputmode="numeric" pattern="[0-9]{4,6}" maxlength="6" required autocomplete="off"
+          class="w-full text-center tracking-[0.5em] text-2xl py-3 px-4 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-transparent focus:outline-none focus:border-brand">
+        <p id="pinError" class="text-xs text-brand hidden"></p>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-brand text-white font-medium hover:bg-brandSoft transition">ยืนยัน</button>
+        <button id="pinCancelBtn" type="button" class="hidden w-full py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 text-sm">ยกเลิก</button>
+      </form>
+    </div>
+  </section>
+
+  <div id="appShell" class="hidden max-w-7xl mx-auto px-3 sm:px-6 py-4">
+    <header class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-neutral-200 dark:border-neutral-800">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-brand text-white flex items-center justify-center font-bold text-lg">V</div>
+        <div>
+          <div class="flex items-baseline gap-2">
+            <h1 class="text-xl font-bold leading-none">Vela</h1>
+            <span id="appVersion" class="text-xs text-neutral-400"></span>
+          </div>
+          <span id="syncStatus" class="text-xs text-neutral-500 dark:text-neutral-400">พร้อมใช้งาน</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="prevMonthBtn" type="button" class="px-3 py-1.5 rounded-lg border border-neutral-200 dark:border-neutral-800 hover:border-brand transition">ก่อนหน้า</button>
+        <button id="todayBtn" type="button" class="px-3 py-1.5 rounded-lg bg-brand text-white text-sm font-medium hover:bg-brandSoft transition">วันนี้</button>
+        <button id="nextMonthBtn" type="button" class="px-3 py-1.5 rounded-lg border border-neutral-200 dark:border-neutral-800 hover:border-brand transition">ถัดไป</button>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="themeToggleBtn" type="button" class="px-3 py-1.5 rounded-lg border border-neutral-200 dark:border-neutral-800 text-sm hover:border-brand transition">โหมดมืด</button>
+        <button id="pinSetupBtn" type="button" class="px-3 py-1.5 rounded-lg border border-neutral-200 dark:border-neutral-800 text-sm hover:border-brand transition">ตั้ง PIN</button>
+        <button id="logoutBtn" type="button" class="px-3 py-1.5 rounded-lg border border-neutral-200 dark:border-neutral-800 text-sm text-neutral-500 hover:text-brand transition">ออก</button>
+      </div>
+    </header>
+
+    <main class="mt-4 grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <section class="lg:col-span-8">
+        <div class="flex items-center justify-between mb-3">
+          <h2 id="monthYearTitle" class="text-2xl font-bold"></h2>
+          <button id="quickAddBtn" type="button" class="px-4 py-2 rounded-xl bg-black text-white dark:bg-white dark:text-black text-sm font-medium hover:opacity-90 transition">+ เพิ่มรายการ</button>
+        </div>
+
+        <div class="grid grid-cols-7 text-center text-xs font-semibold text-neutral-500 dark:text-neutral-400 mb-2">
+          <div class="text-brand">อา</div>
+          <div>จ</div>
+          <div>อ</div>
+          <div>พ</div>
+          <div>พฤ</div>
+          <div>ศ</div>
+          <div>ส</div>
+        </div>
+
+        <div id="calendarGrid" class="grid grid-cols-7 gap-1 sm:gap-1.5"></div>
+      </section>
+
+      <aside class="lg:col-span-4 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-4 flex flex-col gap-4 h-fit">
+        <div class="flex items-start justify-between gap-2 pb-3 border-b border-neutral-200 dark:border-neutral-800">
+          <div>
+            <h3 id="selectedDateTitle" class="text-lg font-bold"></h3>
+            <p id="selectedDateMeta" class="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5"></p>
+          </div>
+          <button id="panelAddBtn" type="button" class="px-3 py-1.5 rounded-lg bg-brand text-white text-xs font-medium hover:bg-brandSoft transition">+ เพิ่ม</button>
+        </div>
+
+        <div id="countdownSection" class="hidden">
+          <h4 class="text-xs font-semibold uppercase tracking-wider text-neutral-400 mb-2">นับถอยหลังวันสำคัญ</h4>
+          <div id="countdownList" class="space-y-2"></div>
+        </div>
+
+        <div>
+          <h4 class="text-xs font-semibold uppercase tracking-wider text-neutral-400 mb-2">รายการวันนี้</h4>
+          <div id="dayItemsList" class="space-y-2"></div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <div id="itemModal" class="hidden fixed inset-0 z-40 bg-black/50 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="w-full max-w-lg bg-white dark:bg-[#141414] border border-neutral-200 dark:border-neutral-800 rounded-2xl p-5 my-auto">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="modalTitle" class="text-lg font-bold">เพิ่มรายการ</h3>
+        <button id="closeModalBtn" type="button" class="text-neutral-400 hover:text-brand text-xl leading-none">&times;</button>
+      </div>
+
+      <form id="itemForm" class="space-y-3">
+        <input type="hidden" id="itemId">
+
+        <div class="grid grid-cols-4 gap-1.5">
+          <button type="button" data-type="event" class="type-btn py-1.5 rounded-lg text-xs font-medium border">กิจกรรม</button>
+          <button type="button" data-type="task" class="type-btn py-1.5 rounded-lg text-xs font-medium border">สิ่งที่ต้องทำ</button>
+          <button type="button" data-type="note" class="type-btn py-1.5 rounded-lg text-xs font-medium border">โน้ต</button>
+          <button type="button" data-type="countdown" class="type-btn py-1.5 rounded-lg text-xs font-medium border">นับถอยหลัง</button>
+        </div>
+
+        <div>
+          <label class="block text-xs text-neutral-500 mb-1">ชื่อรายการ</label>
+          <input id="itemTitle" type="text" required class="w-full px-3 py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-transparent text-sm focus:outline-none focus:border-brand">
+        </div>
+
+        <div class="flex items-center gap-2">
+          <input id="itemAllDay" type="checkbox" class="accent-brand w-4 h-4">
+          <label for="itemAllDay" class="text-sm">ตลอดวัน</label>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-neutral-500 mb-1">เริ่ม</label>
+            <div class="flex gap-1.5">
+              <input id="itemStartDate" type="date" required class="w-full px-2.5 py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-transparent text-sm">
+              <input id="itemStartTime" type="time" class="w-28 px-2 py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-transparent text-sm">
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs text-neutral-500 mb-1">สิ้นสุด</label>
+            <div class="flex gap-1.5">
+              <input id="itemEndDate" type="date" class="w-full px-2.5 py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-transparent text-sm">
+              <input id="itemEndTime" type="time" class="w-28 px-2 py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-transparent text-sm">
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-neutral-500 mb-1">หมวดหมู่</label>
+            <div class="flex gap-1.5">
+              <select id="itemCategory" class="w-full px-2.5 py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-[#141414] text-sm"></select>
+              <button id="addCategoryBtn" type="button" class="px-2.5 rounded-xl border border-neutral-300 dark:border-neutral-700 text-sm hover:border-brand">+</button>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs text-neutral-500 mb-1">ความสำคัญ</label>
+            <select id="itemPriority" class="w-full px-2.5 py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-[#141414] text-sm">
+              <option value="normal">ปกติ</option>
+              <option value="high">ด่วน</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-neutral-500 mb-1">สถานที่</label>
+            <input id="itemLocation" type="text" class="w-full px-3 py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-transparent text-sm focus:outline-none focus:border-brand">
+          </div>
+          <div>
+            <label class="block text-xs text-neutral-500 mb-1">ลิงก์แนบ (https://...)</label>
+            <input id="itemLink" type="url" class="w-full px-3 py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-transparent text-sm focus:outline-none focus:border-brand">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs text-neutral-500 mb-1">รายละเอียด / โน้ตเพิ่มเติม</label>
+          <textarea id="itemDetails" rows="3" class="w-full px-3 py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-transparent text-sm focus:outline-none focus:border-brand"></textarea>
+        </div>
+
+        <div class="flex items-center justify-between pt-2">
+          <button id="deleteItemBtn" type="button" class="hidden px-4 py-2 rounded-xl text-sm text-brand border border-brand/40 hover:bg-brand hover:text-white transition">ลบรายการ</button>
+          <div class="flex gap-2 ml-auto">
+            <button id="cancelModalBtn" type="button" class="px-4 py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 text-sm">ยกเลิก</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-brand text-white text-sm font-medium hover:bg-brandSoft transition">บันทึก</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
