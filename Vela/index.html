@@ -27,9 +27,15 @@
       }
     };
   </script>
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/style.css?v=0.26.12.07.4">
 </head>
 <body class="bg-white text-black dark:bg-[#0D0D0D] dark:text-white min-h-screen antialiased selection:bg-brand selection:text-white">
+
+  <div id="loadingScreen" class="fixed inset-0 z-30 flex flex-col items-center justify-center bg-white dark:bg-[#0D0D0D] p-6 text-center">
+    <img src="assets/icon.svg" alt="Vela" class="w-14 h-14 rounded-2xl mb-3 object-cover">
+    <p id="loadingText" class="text-sm text-neutral-500">กำลังโหลด Vela...</p>
+    <pre id="bootError" class="hidden mt-4 max-w-md w-full text-left text-xs text-brand bg-orange-50 dark:bg-neutral-900 border border-brand/30 rounded-xl p-3 overflow-x-auto whitespace-pre-wrap"></pre>
+  </div>
 
   <section id="loginScreen" class="hidden fixed inset-0 z-50 bg-dots flex items-center justify-center p-4 overflow-y-auto">
     <div class="w-full max-w-md bg-white dark:bg-[#141414] border-2 border-black dark:border-neutral-700 rounded-2xl neo-card overflow-hidden my-auto">
@@ -272,6 +278,26 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js"></script>
+  <script>
+    const bootError = document.getElementById('bootError');
+    const loadingText = document.getElementById('loadingText');
+    const loadingScreen = document.getElementById('loadingScreen');
+    const showBootError = (msg) => {
+      loadingText.textContent = 'โหลดไม่สำเร็จ';
+      bootError.textContent = String(msg);
+      bootError.classList.remove('hidden');
+    };
+    window.addEventListener('error', (e) => showBootError(e.message || e.error));
+    window.addEventListener('unhandledrejection', (e) => showBootError(e.reason));
+    const hideLoader = () => {
+      const loginOpen = !document.getElementById('loginScreen').classList.contains('hidden');
+      const appOpen = !document.getElementById('appShell').classList.contains('hidden');
+      if (loginOpen || appOpen) loadingScreen.classList.add('hidden');
+    };
+    const obs = new MutationObserver(hideLoader);
+    obs.observe(document.getElementById('loginScreen'), { attributes: true, attributeFilter: ['class'] });
+    obs.observe(document.getElementById('appShell'), { attributes: true, attributeFilter: ['class'] });
+  </script>
+  <script type="module" src="js/app.js?v=0.26.12.07.4"></script>
 </body>
 </html>
