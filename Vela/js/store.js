@@ -22,8 +22,7 @@ export async function getUserProfile(uid) {
     theme: 'light',
     yearFormat: 'be',
     timeFormat: '24',
-    weekStart: 0,
-    pinHash: null
+    weekStart: 0
   };
   await setDoc(ref, initial, { merge: true });
   return initial;
