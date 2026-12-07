@@ -3,7 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#FF6411">
   <title>Vela</title>
+  <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
   <link rel="apple-touch-icon" href="assets/icon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -27,7 +29,7 @@
       }
     };
   </script>
-  <link rel="stylesheet" href="css/style.css?v=0.26.12.07.4">
+  <link rel="stylesheet" href="css/style.css?v=0.26.12.07.5">
 </head>
 <body class="bg-white text-black dark:bg-[#0D0D0D] dark:text-white min-h-screen antialiased selection:bg-brand selection:text-white">
 
@@ -106,7 +108,7 @@
   </section>
 
   <div id="appShell" class="hidden max-w-7xl mx-auto px-3 sm:px-6 py-4">
-    <header class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-neutral-200 dark:border-neutral-800">
+    <header class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-neutral-200 dark:border-neutral-800">
       <div class="flex items-center gap-3">
         <img src="assets/icon.svg" alt="Vela" class="w-9 h-9 rounded-xl object-cover">
         <div>
@@ -119,49 +121,74 @@
       </div>
 
       <div class="flex items-center gap-2">
-        <button id="prevMonthBtn" type="button" class="p-1.5 rounded-lg border border-neutral-200 dark:border-neutral-800 hover:border-brand transition flex items-center">
-          <span class="material-symbols-outlined text-[20px]">chevron_left</span>
+        <button id="themeToggleBtn" type="button" class="p-2 rounded-lg border border-neutral-200 dark:border-neutral-800 hover:border-brand transition flex items-center" title="สลับธีม">
+          <span id="themeToggleIcon" class="material-symbols-outlined text-[19px]">dark_mode</span>
         </button>
-        <button id="todayBtn" type="button" class="px-3 py-1.5 rounded-lg bg-brand text-white text-sm font-medium hover:bg-brandSoft transition">วันนี้</button>
-        <button id="nextMonthBtn" type="button" class="p-1.5 rounded-lg border border-neutral-200 dark:border-neutral-800 hover:border-brand transition flex items-center">
-          <span class="material-symbols-outlined text-[20px]">chevron_right</span>
+        <button id="settingsBtn" type="button" class="p-2 rounded-lg border border-neutral-200 dark:border-neutral-800 hover:border-brand transition flex items-center" title="ตั้งค่า">
+          <span class="material-symbols-outlined text-[19px]">settings</span>
         </button>
-      </div>
-
-      <div class="flex items-center gap-2">
-        <button id="themeToggleBtn" type="button" class="px-3 py-1.5 rounded-lg border border-neutral-200 dark:border-neutral-800 text-sm hover:border-brand transition flex items-center gap-1.5">
-          <span id="themeToggleIcon" class="material-symbols-outlined text-[18px]">dark_mode</span>
-          <span id="themeToggleText">โหมดมืด</span>
-        </button>
-        <button id="logoutBtn" type="button" class="px-3 py-1.5 rounded-lg border border-neutral-200 dark:border-neutral-800 text-sm text-neutral-500 hover:text-brand transition flex items-center gap-1">
-          <span class="material-symbols-outlined text-[18px]">logout</span>
-          <span>ออก</span>
+        <button id="logoutBtn" type="button" class="p-2 rounded-lg border border-neutral-200 dark:border-neutral-800 text-neutral-500 hover:text-brand transition flex items-center" title="ออกจากระบบ">
+          <span class="material-symbols-outlined text-[19px]">logout</span>
         </button>
       </div>
     </header>
 
-    <main class="mt-4 grid grid-cols-1 lg:grid-cols-12 gap-5">
-      <section class="lg:col-span-8">
-        <div class="flex items-center justify-between mb-3">
-          <h2 id="monthYearTitle" class="text-2xl font-bold"></h2>
-          <button id="quickAddBtn" type="button" class="px-4 py-2 rounded-xl bg-black text-white dark:bg-white dark:text-black text-sm font-medium hover:opacity-90 transition flex items-center gap-1.5">
-            <span class="material-symbols-outlined text-[18px]">add</span>
-            <span>เพิ่มรายการ</span>
-          </button>
-        </div>
+    <nav class="flex items-center gap-1.5 overflow-x-auto py-3 border-b border-neutral-200 dark:border-neutral-800">
+      <button type="button" data-view="dashboard" class="nav-tab px-3 py-1.5 rounded-xl text-sm font-medium shrink-0 flex items-center gap-1.5 border">
+        <span class="material-symbols-outlined text-[17px]">dashboard</span><span>แดชบอร์ด</span>
+      </button>
+      <button type="button" data-view="month" class="nav-tab px-3 py-1.5 rounded-xl text-sm font-medium shrink-0 flex items-center gap-1.5 border">
+        <span class="material-symbols-outlined text-[17px]">calendar_month</span><span>รายเดือน</span>
+      </button>
+      <button type="button" data-view="week" class="nav-tab px-3 py-1.5 rounded-xl text-sm font-medium shrink-0 flex items-center gap-1.5 border">
+        <span class="material-symbols-outlined text-[17px]">view_week</span><span>รายสัปดาห์</span>
+      </button>
+      <button type="button" data-view="day" class="nav-tab px-3 py-1.5 rounded-xl text-sm font-medium shrink-0 flex items-center gap-1.5 border">
+        <span class="material-symbols-outlined text-[17px]">today</span><span>รายวัน</span>
+      </button>
+      <button type="button" data-view="year" class="nav-tab px-3 py-1.5 rounded-xl text-sm font-medium shrink-0 flex items-center gap-1.5 border">
+        <span class="material-symbols-outlined text-[17px]">calendar_view_month</span><span>รายปี</span>
+      </button>
+      <button type="button" data-view="agenda" class="nav-tab px-3 py-1.5 rounded-xl text-sm font-medium shrink-0 flex items-center gap-1.5 border">
+        <span class="material-symbols-outlined text-[17px]">view_agenda</span><span>รายการ</span>
+      </button>
+      <button type="button" data-view="habits" class="nav-tab px-3 py-1.5 rounded-xl text-sm font-medium shrink-0 flex items-center gap-1.5 border">
+        <span class="material-symbols-outlined text-[17px]">local_fire_department</span><span>พฤติกรรม</span>
+      </button>
+      <button type="button" data-view="timetable" class="nav-tab px-3 py-1.5 rounded-xl text-sm font-medium shrink-0 flex items-center gap-1.5 border">
+        <span class="material-symbols-outlined text-[17px]">schedule</span><span>ตารางเรียน</span>
+      </button>
+    </nav>
 
-        <div class="grid grid-cols-7 text-center text-xs font-semibold text-neutral-500 dark:text-neutral-400 mb-2">
-          <div class="text-brand">อา</div>
-          <div>จ</div>
-          <div>อ</div>
-          <div>พ</div>
-          <div>พฤ</div>
-          <div>ศ</div>
-          <div>ส</div>
-        </div>
+    <section id="calendarToolbar" class="mt-4 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2">
+        <button id="prevPeriodBtn" type="button" class="p-1.5 rounded-lg border border-neutral-200 dark:border-neutral-800 hover:border-brand flex items-center">
+          <span class="material-symbols-outlined text-[20px]">chevron_left</span>
+        </button>
+        <button id="todayBtn" type="button" class="px-3 py-1.5 rounded-lg bg-brand text-white text-sm font-medium hover:bg-brandSoft">วันนี้</button>
+        <button id="nextPeriodBtn" type="button" class="p-1.5 rounded-lg border border-neutral-200 dark:border-neutral-800 hover:border-brand flex items-center">
+          <span class="material-symbols-outlined text-[20px]">chevron_right</span>
+        </button>
+        <h2 id="periodTitle" class="text-lg sm:text-xl font-bold ml-1"></h2>
+      </div>
 
-        <div id="calendarGrid" class="grid grid-cols-7 gap-1 sm:gap-1.5"></div>
-      </section>
+      <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+        <div class="relative flex-1 sm:w-48">
+          <span class="material-symbols-outlined text-[18px] text-neutral-400 absolute left-2.5 top-1/2 -translate-y-1/2">search</span>
+          <input id="searchInput" type="search" placeholder="ค้นหารายการ..." class="w-full pl-8 pr-3 py-1.5 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm focus:outline-none focus:border-brand">
+        </div>
+        <select id="categoryFilter" class="px-2.5 py-1.5 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#141414] text-sm focus:outline-none focus:border-brand">
+          <option value="all">ทุกหมวดหมู่</option>
+        </select>
+        <button id="quickAddBtn" type="button" class="px-3.5 py-1.5 rounded-xl bg-black text-white dark:bg-white dark:text-black text-sm font-medium hover:opacity-90 flex items-center gap-1">
+          <span class="material-symbols-outlined text-[18px]">add</span>
+          <span>เพิ่ม</span>
+        </button>
+      </div>
+    </section>
+
+    <main id="calendarLayout" class="mt-4 grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <section id="calendarViewContainer" class="lg:col-span-8"></section>
 
       <aside class="lg:col-span-4 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-4 flex flex-col gap-4 h-fit">
         <div class="flex items-start justify-between gap-2 pb-3 border-b border-neutral-200 dark:border-neutral-800">
@@ -169,7 +196,7 @@
             <h3 id="selectedDateTitle" class="text-lg font-bold"></h3>
             <p id="selectedDateMeta" class="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5"></p>
           </div>
-          <button id="panelAddBtn" type="button" class="px-3 py-1.5 rounded-lg bg-brand text-white text-xs font-medium hover:bg-brandSoft transition flex items-center gap-1">
+          <button id="panelAddBtn" type="button" class="px-3 py-1.5 rounded-lg bg-brand text-white text-xs font-medium hover:bg-brandSoft flex items-center gap-1">
             <span class="material-symbols-outlined text-[16px]">add</span>
             <span>เพิ่ม</span>
           </button>
@@ -186,6 +213,8 @@
         </div>
       </aside>
     </main>
+
+    <main id="featureLayout" class="hidden mt-4"></main>
   </div>
 
   <div id="itemModal" class="hidden fixed inset-0 z-40 bg-black/50 flex items-center justify-center p-4 overflow-y-auto">
@@ -212,9 +241,21 @@
           <input id="itemTitle" type="text" required class="w-full px-3 py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-transparent text-sm focus:outline-none focus:border-brand">
         </div>
 
-        <div class="flex items-center gap-2">
-          <input id="itemAllDay" type="checkbox" class="accent-brand w-4 h-4">
-          <label for="itemAllDay" class="text-sm">ตลอดวัน</label>
+        <div class="flex items-center gap-4">
+          <label class="flex items-center gap-2 text-sm cursor-pointer">
+            <input id="itemAllDay" type="checkbox" class="accent-brand w-4 h-4">
+            <span>ตลอดวัน</span>
+          </label>
+          <div class="flex items-center gap-1.5 ml-auto">
+            <label class="text-xs text-neutral-500">เกิดซ้ำ</label>
+            <select id="itemRecurrence" class="px-2 py-1 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-[#141414] text-xs">
+              <option value="none">ไม่ซ้ำ</option>
+              <option value="daily">ทุกวัน</option>
+              <option value="weekly">ทุกสัปดาห์</option>
+              <option value="monthly">ทุกเดือน</option>
+              <option value="yearly">ทุกปี</option>
+            </select>
+          </div>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -278,6 +319,161 @@
     </div>
   </div>
 
+  <div id="habitModal" class="hidden fixed inset-0 z-40 bg-black/50 flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-white dark:bg-[#141414] border border-neutral-200 dark:border-neutral-800 rounded-2xl p-5">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="habitModalTitle" class="text-lg font-bold">เพิ่มพฤติกรรม</h3>
+        <button id="closeHabitModalBtn" type="button" class="text-neutral-400 hover:text-brand"><span class="material-symbols-outlined">close</span></button>
+      </div>
+      <form id="habitForm" class="space-y-3">
+        <input type="hidden" id="habitId">
+        <div>
+          <label class="block text-xs text-neutral-500 mb-1">ชื่อพฤติกรรม</label>
+          <input id="habitName" type="text" required placeholder="เช่น อ่านหนังสือ 30 นาที" class="w-full px-3 py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-transparent text-sm">
+        </div>
+        <div>
+          <label class="block text-xs text-neutral-500 mb-1">สีประจำรายการ</label>
+          <input id="habitColor" type="color" value="#FF6411" class="w-full h-10 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-transparent p-1 cursor-pointer">
+        </div>
+        <div class="flex items-center justify-between pt-2">
+          <button id="deleteHabitBtn" type="button" class="hidden px-4 py-2 rounded-xl text-sm text-brand border border-brand/40">ลบ</button>
+          <div class="flex gap-2 ml-auto">
+            <button id="cancelHabitBtn" type="button" class="px-4 py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 text-sm">ยกเลิก</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-brand text-white text-sm font-medium">บันทึก</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="timetableModal" class="hidden fixed inset-0 z-40 bg-black/50 flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-white dark:bg-[#141414] border border-neutral-200 dark:border-neutral-800 rounded-2xl p-5">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="timetableModalTitle" class="text-lg font-bold">เพิ่มตารางเรียน</h3>
+        <button id="closeTimetableModalBtn" type="button" class="text-neutral-400 hover:text-brand"><span class="material-symbols-outlined">close</span></button>
+      </div>
+      <form id="timetableForm" class="space-y-3">
+        <input type="hidden" id="slotId">
+        <div>
+          <label class="block text-xs text-neutral-500 mb-1">วัน</label>
+          <select id="slotDay" class="w-full px-3 py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-[#141414] text-sm">
+            <option value="1">วันจันทร์</option>
+            <option value="2">วันอังคาร</option>
+            <option value="3">วันพุธ</option>
+            <option value="4">วันพฤหัสบดี</option>
+            <option value="5">วันศุกร์</option>
+            <option value="6">วันเสาร์</option>
+            <option value="0">วันอาทิตย์</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs text-neutral-500 mb-1">ชื่อวิชา / กิจกรรม</label>
+          <input id="slotSubject" type="text" required class="w-full px-3 py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-transparent text-sm">
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-xs text-neutral-500 mb-1">เวลาเริ่ม</label>
+            <input id="slotStartTime" type="time" required value="08:30" class="w-full px-2.5 py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-transparent text-sm">
+          </div>
+          <div>
+            <label class="block text-xs text-neutral-500 mb-1">เวลาจบ</label>
+            <input id="slotEndTime" type="time" required value="09:30" class="w-full px-2.5 py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-transparent text-sm">
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div class="col-span-2">
+            <label class="block text-xs text-neutral-500 mb-1">ห้องเรียน / สถานที่</label>
+            <input id="slotRoom" type="text" class="w-full px-3 py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-transparent text-sm">
+          </div>
+          <div>
+            <label class="block text-xs text-neutral-500 mb-1">สี</label>
+            <input id="slotColor" type="color" value="#FF6411" class="w-full h-9 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-transparent p-1 cursor-pointer">
+          </div>
+        </div>
+        <div class="flex items-center justify-between pt-2">
+          <button id="deleteSlotBtn" type="button" class="hidden px-4 py-2 rounded-xl text-sm text-brand border border-brand/40">ลบ</button>
+          <div class="flex gap-2 ml-auto">
+            <button id="cancelSlotBtn" type="button" class="px-4 py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 text-sm">ยกเลิก</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-brand text-white text-sm font-medium">บันทึก</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="settingsModal" class="hidden fixed inset-0 z-40 bg-black/50 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="w-full max-w-md bg-white dark:bg-[#141414] border border-neutral-200 dark:border-neutral-800 rounded-2xl p-5 my-auto">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-bold">ตั้งค่า Vela</h3>
+        <button id="closeSettingsBtn" type="button" class="text-neutral-400 hover:text-brand"><span class="material-symbols-outlined">close</span></button>
+      </div>
+      <form id="settingsForm" class="space-y-3.5 text-sm">
+        <div>
+          <label class="block text-xs text-neutral-500 mb-1">หน้าแรกเมื่อเปิดแอป</label>
+          <select id="setStartView" class="w-full px-3 py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-[#141414]">
+            <option value="dashboard">แดชบอร์ด</option>
+            <option value="month">รายเดือน</option>
+            <option value="week">รายสัปดาห์</option>
+            <option value="day">รายวัน</option>
+            <option value="year">รายปี</option>
+            <option value="agenda">รายการ</option>
+            <option value="habits">ติดตามพฤติกรรม</option>
+            <option value="timetable">ตารางเรียน</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block text-xs text-neutral-500 mb-1">เริ่มสัปดาห์</label>
+            <select id="setWeekStart" class="w-full px-2 py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-[#141414]">
+              <option value="0">วันอาทิตย์</option>
+              <option value="1">วันจันทร์</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs text-neutral-500 mb-1">เวลา</label>
+            <select id="setTimeFormat" class="w-full px-2 py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-[#141414]">
+              <option value="24">24 ชม.</option>
+              <option value="12">12 ชม.</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs text-neutral-500 mb-1">รูปแบบปี</label>
+            <select id="setYearFormat" class="w-full px-2 py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-[#141414]">
+              <option value="be">พ.ศ.</option>
+              <option value="ad">ค.ศ.</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="space-y-2 pt-1">
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input id="setShowHolidays" type="checkbox" class="accent-brand w-4 h-4">
+            <span>แสดงวันหยุดราชการไทย</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input id="setShowLunar" type="checkbox" class="accent-brand w-4 h-4">
+            <span>แสดงวันพระและข้างขึ้นข้างแรม</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input id="setNotifications" type="checkbox" class="accent-brand w-4 h-4">
+            <span>แจ้งเตือนก่อนถึงเวลากิจกรรม 15 นาที</span>
+          </label>
+        </div>
+
+        <div class="pt-2 border-t border-neutral-200 dark:border-neutral-800">
+          <label class="block text-xs text-neutral-500 mb-2">หมวดหมู่ของคุณ</label>
+          <div id="settingsCategoryList" class="space-y-1.5 max-h-32 overflow-y-auto mb-2"></div>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <button id="cancelSettingsBtn" type="button" class="px-4 py-2 rounded-xl border border-neutral-300 dark:border-neutral-700">ปิด</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-brand text-white font-medium hover:bg-brandSoft">บันทึกการตั้งค่า</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <script>
     const bootError = document.getElementById('bootError');
     const loadingText = document.getElementById('loadingText');
@@ -298,6 +494,6 @@
     obs.observe(document.getElementById('loginScreen'), { attributes: true, attributeFilter: ['class'] });
     obs.observe(document.getElementById('appShell'), { attributes: true, attributeFilter: ['class'] });
   </script>
-  <script type="module" src="js/app.js?v=0.26.12.07.4"></script>
+  <script type="module" src="js/app.js?v=0.26.12.07.5"></script>
 </body>
 </html>
