@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta id="themeColorMeta" name="theme-color" content="#FF6411">
   <title>Vela</title>
-  <link rel="manifest" href="manifest.json?v=0.26.12.08.1">
-  <link rel="icon" type="image/svg+xml" href="assets/icon.svg?v=0.26.12.08.1">
-  <link rel="shortcut icon" type="image/svg+xml" href="assets/icon.svg?v=0.26.12.08.1">
-  <link rel="apple-touch-icon" href="assets/icon.svg?v=0.26.12.08.1">
+  <link rel="manifest" href="manifest.json?v=0.26.12.08.7">
+  <link rel="icon" type="image/svg+xml" href="assets/icon.svg?v=0.26.12.08.7">
+  <link rel="shortcut icon" type="image/svg+xml" href="assets/icon.svg?v=0.26.12.08.7">
+  <link rel="apple-touch-icon" href="assets/icon.svg?v=0.26.12.08.7">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
@@ -30,14 +30,14 @@
       }
     };
   </script>
-  <link rel="stylesheet" href="css/style.css?v=0.26.12.08.1">
+  <link rel="stylesheet" href="css/style.css?v=0.26.12.08.7">
 </head>
 <body class="bg-white text-black dark:bg-[#0D0D0D] dark:text-white min-h-screen antialiased selection:bg-brand selection:text-white">
 
   <div id="loadingScreen" class="fixed inset-0 z-30 flex flex-col items-center justify-center bg-white dark:bg-[#0D0D0D] p-6 text-center">
-    <img src="assets/icon.svg?v=0.26.12.08.1" alt="Vela" class="w-24 h-24 sm:w-28 sm:h-28 rounded-3xl mb-5 object-cover shadow-lg">
+    <img src="assets/icon.svg?v=0.26.12.08.7" alt="Vela" class="w-24 h-24 sm:w-28 sm:h-28 rounded-3xl mb-5 object-cover shadow-lg">
     <p id="loadingText" class="text-xl sm:text-2xl font-bold tracking-tight">กำลังโหลด Vela...</p>
-    <p class="text-sm text-neutral-400 mt-1">Version 0.26.12.08.1</p>
+    <p class="text-sm text-neutral-400 mt-1">Version 0.26.12.08.7</p>
     <pre id="bootError" class="hidden mt-5 max-w-md w-full text-left text-xs text-brand bg-orange-50 dark:bg-neutral-900 border border-brand/30 rounded-xl p-3 overflow-x-auto whitespace-pre-wrap"></pre>
   </div>
 
@@ -47,9 +47,7 @@
 
       <div class="p-6 sm:p-8">
         <div class="flex flex-col items-center text-center mb-6">
-          <div class="w-16 h-16 rounded-full bg-orange-50 dark:bg-neutral-900 border-2 border-black dark:border-neutral-600 neo-btn flex items-center justify-center overflow-hidden mb-3">
-            <img src="assets/icon.svg?v=0.26.12.08.1" alt="Vela" class="w-full h-full object-cover">
-          </div>
+          <img src="assets/icon.svg?v=0.26.12.08.7" alt="Vela" class="w-16 h-16 rounded-2xl object-cover mb-3 shadow-md">
           <h1 class="text-2xl sm:text-3xl font-bold tracking-tight">เข้าสู่ระบบ Vela</h1>
           <p class="text-sm text-neutral-500 dark:text-neutral-400 mt-1">ปฏิทิน ตารางเรียน และจัดการชีวิตส่วนตัว</p>
           <span id="loginVersion" class="text-[11px] text-neutral-400 mt-0.5"></span>
@@ -112,7 +110,7 @@
   <div id="appShell" class="hidden max-w-7xl mx-auto px-3 sm:px-6 pb-8 app-safe-top">
     <header class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-neutral-200 dark:border-neutral-800">
       <div class="flex items-center gap-3">
-        <img src="assets/icon.svg?v=0.26.12.08.1" alt="Vela" class="w-10 h-10 rounded-xl object-cover">
+        <img src="assets/icon.svg?v=0.26.12.08.7" alt="Vela" class="w-10 h-10 rounded-xl object-cover">
         <div>
           <div class="flex items-baseline gap-2">
             <h1 class="text-xl font-bold leading-none">Vela</h1>
@@ -552,6 +550,6 @@
     obs.observe(document.getElementById('loginScreen'), { attributes: true, attributeFilter: ['class'] });
     obs.observe(document.getElementById('appShell'), { attributes: true, attributeFilter: ['class'] });
   </script>
-  <script type="module" src="js/app.js?v=0.26.12.08.1"></script>
+  <script type="module" src="js/app.js?v=0.26.12.08.7"></script>
 </body>
 </html>
