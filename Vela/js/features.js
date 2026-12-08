@@ -1,6 +1,7 @@
 import { THAI_MONTHS, formatDateKey } from './thai-calendar.js';
 import {
   el,
+  ITEM_TYPE_META,
   DAY_NAMES_SHORT,
   DAY_NAMES_FULL,
   parseDateKey,
@@ -78,12 +79,14 @@ export function renderDashboardView(container, state, handlers) {
     const list = el('div', 'space-y-2');
     for (const item of todayItems) {
       const cat = handlers.getCategory(item.categoryId);
+      const typeMeta = ITEM_TYPE_META[item.type] || ITEM_TYPE_META.event;
       const row = el('div', 'p-2.5 rounded-xl border border-neutral-200 dark:border-neutral-800 hover:border-brand cursor-pointer flex items-center justify-between gap-2');
       const left = el('div', 'flex items-center gap-2 min-w-0');
-      const dot = el('span', 'w-2 h-2 rounded-full shrink-0');
-      dot.style.backgroundColor = cat.color || '#FF6411';
-      left.appendChild(dot);
-      left.appendChild(el('span', `text-sm truncate ${item.completed ? 'line-through text-neutral-400' : 'font-medium'}`, item.title));
+      const badge = el('span', 'w-6 h-6 rounded-md flex items-center justify-center text-white shrink-0');
+      badge.style.backgroundColor = cat.color || state.profile.brandColor || '#FF6411';
+      badge.appendChild(el('span', 'material-symbols-outlined text-[14px]', typeMeta.icon));
+      left.appendChild(badge);
+      left.appendChild(el('span', `text-sm truncate thai-text ${item.completed ? 'line-through text-neutral-400' : 'font-medium'}`, item.title));
       row.appendChild(left);
       const timeTxt = !item.allDay && item.startTime ? formatTimeDisplay(item.startTime, state.profile.timeFormat) : 'ตลอดวัน';
       row.appendChild(el('span', 'text-xs text-neutral-400 shrink-0', timeTxt));
@@ -104,10 +107,10 @@ export function renderDashboardView(container, state, handlers) {
       const row = el('div', 'p-2.5 rounded-xl border border-neutral-200 dark:border-neutral-800 flex items-center justify-between gap-2');
       const left = el('div', 'flex items-center gap-2.5 min-w-0');
       const bar = el('span', 'w-1.5 h-8 rounded-full shrink-0');
-      bar.style.backgroundColor = slot.color || '#FF6411';
+      bar.style.backgroundColor = slot.color || state.profile.brandColor || '#FF6411';
       left.appendChild(bar);
       const info = el('div', 'min-w-0');
-      info.appendChild(el('div', 'text-sm font-semibold truncate', slot.subject));
+      info.appendChild(el('div', 'text-sm font-semibold truncate thai-text', slot.subject));
       if (slot.room) info.appendChild(el('div', 'text-xs text-neutral-500 truncate', slot.room));
       left.appendChild(info);
       row.appendChild(left);
@@ -132,9 +135,13 @@ export function renderDashboardView(container, state, handlers) {
     const list = el('div', 'space-y-2 max-h-64 overflow-y-auto');
     for (const entry of weekItems.slice(0, 12)) {
       const d = parseDateKey(entry.dateKey);
+      const typeMeta = ITEM_TYPE_META[entry.item.type] || ITEM_TYPE_META.event;
       const row = el('div', 'p-2 rounded-xl border border-neutral-200 dark:border-neutral-800 hover:border-brand cursor-pointer flex items-center justify-between gap-2');
-      row.appendChild(el('span', 'text-sm truncate', entry.item.title));
-      row.appendChild(el('span', 'text-xs text-neutral-500 shrink-0', `${d.getDate()} ${THAI_MONTHS[d.getMonth()].slice(0, 3)}`));
+      const left = el('div', 'flex items-center gap-1.5 min-w-0');
+      left.appendChild(el('span', 'material-symbols-outlined text-[15px] text-brand shrink-0', typeMeta.icon));
+      left.appendChild(el('span', 'text-sm truncate thai-text', entry.item.title));
+      row.appendChild(left);
+      row.appendChild(el('span', 'text-xs text-neutral-500 shrink-0', `${d.getDate()} ${THAI_MONTHS[d.getMonth()]}`));
       row.addEventListener('click', () => handlers.onOpenItem(entry.item));
       list.appendChild(row);
     }
@@ -143,7 +150,14 @@ export function renderDashboardView(container, state, handlers) {
   cols.appendChild(weekCard);
 
   const cdCard = el('div', 'p-4 rounded-2xl border border-neutral-200 dark:border-neutral-800');
-  cdCard.appendChild(el('h3', 'font-bold text-base mb-3', 'นับถอยหลังวันสำคัญ'));
+  const cdHead = el('div', 'flex items-center justify-between mb-3');
+  cdHead.appendChild(el('h3', 'font-bold text-base', 'นับถอยหลังวันสำคัญ'));
+  const addCdBtn = el('button', 'text-xs text-brand font-semibold hover:underline', '+ เพิ่มนับถอยหลัง');
+  addCdBtn.type = 'button';
+  addCdBtn.addEventListener('click', () => handlers.onQuickAdd(todayKey, 'countdown'));
+  cdHead.appendChild(addCdBtn);
+  cdCard.appendChild(cdHead);
+
   if (countdowns.length === 0) {
     cdCard.appendChild(el('p', 'text-sm text-neutral-400 py-4 text-center', 'ยังไม่มีรายการนับถอยหลัง'));
   } else {
@@ -155,7 +169,10 @@ export function renderDashboardView(container, state, handlers) {
       const diff = Math.round((target - todayZero) / 86400000);
       const badge = diff > 0 ? `อีก ${diff} วัน` : diff === 0 ? 'วันนี้' : `ผ่านมาแล้ว ${Math.abs(diff)} วัน`;
       const row = el('div', 'p-2.5 rounded-xl border border-neutral-200 dark:border-neutral-800 hover:border-brand cursor-pointer flex items-center justify-between gap-2');
-      row.appendChild(el('span', 'text-sm font-medium truncate', cd.title));
+      const left = el('div', 'flex items-center gap-2 min-w-0');
+      left.appendChild(el('span', 'material-symbols-outlined text-[18px] text-brand shrink-0', 'hourglass_top'));
+      left.appendChild(el('span', 'text-sm font-medium truncate thai-text', cd.title));
+      row.appendChild(left);
       row.appendChild(el('span', 'text-xs font-bold text-brand shrink-0', badge));
       row.addEventListener('click', () => handlers.onOpenItem(cd));
       list.appendChild(row);
@@ -209,9 +226,9 @@ export function renderHabitsView(container, state, handlers) {
     const row = el('div', 'grid grid-cols-12 items-center p-3');
     const nameCell = el('div', 'col-span-4 flex items-center gap-2 pr-2 cursor-pointer');
     const dot = el('span', 'w-3 h-3 rounded-full shrink-0');
-    dot.style.backgroundColor = habit.color || '#FF6411';
+    dot.style.backgroundColor = habit.color || state.profile.brandColor || '#FF6411';
     nameCell.appendChild(dot);
-    nameCell.appendChild(el('span', 'text-sm font-semibold truncate', habit.name));
+    nameCell.appendChild(el('span', 'text-sm font-semibold truncate thai-text', habit.name));
     nameCell.addEventListener('click', () => handlers.onOpenHabitModal(habit));
     row.appendChild(nameCell);
 
@@ -226,7 +243,7 @@ export function renderHabitsView(container, state, handlers) {
       );
       btn.type = 'button';
       if (done) {
-        btn.style.backgroundColor = habit.color || '#FF6411';
+        btn.style.backgroundColor = habit.color || state.profile.brandColor || '#FF6411';
         btn.appendChild(el('span', 'material-symbols-outlined text-[18px]', 'check'));
       }
       btn.addEventListener('click', () => handlers.onToggleHabitLog(habit, d.key));
@@ -235,8 +252,7 @@ export function renderHabitsView(container, state, handlers) {
     }
 
     const streak = calcHabitStreak(habit.logs);
-    const streakCell = el('div', 'col-span-1 text-center text-xs font-bold text-brand', `${streak} วัน`);
-    row.appendChild(streakCell);
+    row.appendChild(el('div', 'col-span-1 text-center text-xs font-bold text-brand', `${streak} วัน`));
     list.appendChild(row);
   }
 
@@ -276,10 +292,10 @@ export function renderTimetableView(container, state, handlers) {
       for (const slot of slots) {
         const box = el('div', 'p-2.5 rounded-xl border border-neutral-200 dark:border-neutral-800 hover:border-brand cursor-pointer transition flex items-start gap-2');
         const bar = el('span', 'w-1.5 h-10 rounded-full shrink-0');
-        bar.style.backgroundColor = slot.color || '#FF6411';
+        bar.style.backgroundColor = slot.color || state.profile.brandColor || '#FF6411';
         box.appendChild(bar);
         const body = el('div', 'min-w-0 flex-1');
-        body.appendChild(el('div', 'text-sm font-semibold truncate', slot.subject));
+        body.appendChild(el('div', 'text-sm font-semibold truncate thai-text', slot.subject));
         body.appendChild(
           el(
             'div',
@@ -300,26 +316,45 @@ export function renderTimetableView(container, state, handlers) {
 
 const notifiedKeys = new Set();
 
+function formatReminderBody(offset) {
+  if (offset === 0) return 'ถึงเวลาเริ่มแล้ว';
+  if (offset >= 1440 && offset % 1440 === 0) return `จะเริ่มในอีก ${offset / 1440} วัน`;
+  if (offset >= 60 && offset % 60 === 0) return `จะเริ่มในอีก ${offset / 60} ชั่วโมง`;
+  return `จะเริ่มในอีก ${offset} นาที`;
+}
+
 export function checkUpcomingNotifications(state) {
   if (!state.profile || !state.profile.notificationsEnabled) return;
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
 
   const now = new Date();
   const todayKey = formatDateKey(now);
-  const nowMinutes = now.getHours() * 60 + now.getMinutes();
-  const todayItems = getItemsForDate(state.items, todayKey);
+  const tomorrowKey = shiftDateKey(todayKey, 1);
+  const candidates = [
+    ...getItemsForDate(state.items, todayKey).map((item) => ({ item, dateKey: todayKey })),
+    ...getItemsForDate(state.items, tomorrowKey).map((item) => ({ item, dateKey: tomorrowKey }))
+  ];
 
-  for (const item of todayItems) {
-    if (item.allDay || !item.startTime || item.completed) continue;
-    const [h, m] = item.startTime.split(':').map(Number);
-    const diff = h * 60 + m - nowMinutes;
-    const tag = `${item.id}_${todayKey}`;
-    if (diff >= 0 && diff <= 15 && !notifiedKeys.has(tag)) {
-      notifiedKeys.add(tag);
-      new Notification(`Vela : ${item.title}`, {
-        body: diff === 0 ? 'ถึงเวลาเริ่มแล้ว' : `จะเริ่มในอีก ${diff} นาที (${item.startTime})`,
-        icon: 'assets/icon.svg'
-      });
+  for (const { item, dateKey } of candidates) {
+    if (item.completed || item.type === 'note') continue;
+    const reminders = Array.isArray(item.reminders) && item.reminders.length
+      ? item.reminders
+      : (state.profile.defaultReminders || [15]);
+
+    const [y, m, d] = dateKey.split('-').map(Number);
+    const [hh, mm] = (!item.allDay && item.startTime ? item.startTime : '09:00').split(':').map(Number);
+    const eventTime = new Date(y, m - 1, d, hh, mm, 0).getTime();
+    const diffMin = Math.round((eventTime - now.getTime()) / 60000);
+
+    for (const offset of reminders) {
+      const tag = `${item.id}_${dateKey}_${offset}`;
+      if (diffMin <= offset && diffMin >= offset - 1 && !notifiedKeys.has(tag)) {
+        notifiedKeys.add(tag);
+        new Notification(`Vela : ${item.title}`, {
+          body: formatReminderBody(offset),
+          icon: 'assets/icon.svg'
+        });
+      }
     }
   }
 }
