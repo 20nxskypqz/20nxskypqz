@@ -1,10 +1,11 @@
-const CACHE_NAME = 'vela-v0.26.12.07.5';
+const CACHE_NAME = 'vela-0.26.12.08.1';
 const ASSETS = [
   './',
   './index.html',
   './manifest.json',
   './css/style.css',
   './assets/icon.svg',
+  './assets/wanphra.svg',
   './js/config.js',
   './js/firebase.js',
   './js/auth.js',
