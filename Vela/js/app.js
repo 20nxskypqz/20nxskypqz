@@ -1,4 +1,4 @@
-import { APP_VERSION, BRAND_PRESETS, REMINDER_PRESETS, DEFAULT_PROFILE } from './config.js';
+import { APP_VERSION, DEFAULT_BRAND_COLOR, REMINDER_PRESETS, DEFAULT_PROFILE } from './config.js';
 import {
   loginWithGoogle,
   loginWithEmail,
@@ -20,11 +20,24 @@ import {
   removeHabit,
   subscribeTimetable,
   saveTimetableSlot,
-  removeTimetableSlot
+  removeTimetableSlot,
+  subscribeSubjects,
+  saveSubject,
+  removeSubject,
+  subscribeTodoLists,
+  saveTodoList,
+  removeTodoList,
+  subscribeTodoItems,
+  saveTodoItem,
+  removeTodoItem,
+  subscribeStudyLogs,
+  addStudyLog,
+  removeStudyLog
 } from './store.js';
 import { THAI_MONTHS, formatDateKey, getThaiHoliday, getLunarInfo } from './thai-calendar.js';
 import {
   el,
+  DAY_NAMES_SHORT,
   ITEM_TYPE_META,
   createWanPhraIcon,
   parseDateKey,
@@ -45,6 +58,11 @@ import {
   renderTimetableView,
   checkUpcomingNotifications
 } from './features.js';
+import {
+  formatDurationClock,
+  renderTodoView,
+  renderStudyTimerView
+} from './study-todo.js';
 
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').catch(() => {});
@@ -62,12 +80,29 @@ const state = {
   categories: [],
   items: [],
   habits: [],
+  habitWeekOffset: 0,
   timetable: [],
+  subjects: [],
+  todoLists: [],
+  todoItems: [],
+  selectedTodoListId: null,
+  todoSubjectFilter: 'all',
+  studyLogs: [],
+  studyStatsPeriod: 'today',
+  timer: {
+    mode: 'stopwatch',
+    subjectId: '',
+    running: false,
+    elapsedSec: 0,
+    targetSec: 1500,
+    lastTick: null
+  },
   selectedType: 'event',
   draftItemReminders: [15],
   draftDefaultReminders: [15],
+  draftHabitDays: [0, 1, 2, 3, 4, 5, 6],
   draftTheme: 'light',
-  draftBrandColor: '#FF6411',
+  draftBrandColor: DEFAULT_BRAND_COLOR,
   unsubs: []
 };
 
@@ -120,7 +155,6 @@ const dom = {
   itemTitleLabel: document.getElementById('itemTitleLabel'),
   itemTitle: document.getElementById('itemTitle'),
   allDayRecurrenceRow: document.getElementById('allDayRecurrenceRow'),
-  allDayWrap: document.getElementById('allDayWrap'),
   recurrenceWrap: document.getElementById('recurrenceWrap'),
   itemAllDay: document.getElementById('itemAllDay'),
   itemRecurrence: document.getElementById('itemRecurrence'),
@@ -153,6 +187,7 @@ const dom = {
   habitForm: document.getElementById('habitForm'),
   habitId: document.getElementById('habitId'),
   habitName: document.getElementById('habitName'),
+  habitDaysWrap: document.getElementById('habitDaysWrap'),
   habitColor: document.getElementById('habitColor'),
   deleteHabitBtn: document.getElementById('deleteHabitBtn'),
   timetableModal: document.getElementById('timetableModal'),
@@ -161,6 +196,10 @@ const dom = {
   cancelSlotBtn: document.getElementById('cancelSlotBtn'),
   timetableForm: document.getElementById('timetableForm'),
   slotId: document.getElementById('slotId'),
+  slotType: document.getElementById('slotType'),
+  slotMonFriWrap: document.getElementById('slotMonFriWrap'),
+  slotMonFri: document.getElementById('slotMonFri'),
+  slotDayWrap: document.getElementById('slotDayWrap'),
   slotDay: document.getElementById('slotDay'),
   slotSubject: document.getElementById('slotSubject'),
   slotStartTime: document.getElementById('slotStartTime'),
@@ -168,13 +207,22 @@ const dom = {
   slotRoom: document.getElementById('slotRoom'),
   slotColor: document.getElementById('slotColor'),
   deleteSlotBtn: document.getElementById('deleteSlotBtn'),
+  subjectModal: document.getElementById('subjectModal'),
+  subjectModalTitle: document.getElementById('subjectModalTitle'),
+  closeSubjectModalBtn: document.getElementById('closeSubjectModalBtn'),
+  cancelSubjectBtn: document.getElementById('cancelSubjectBtn'),
+  subjectForm: document.getElementById('subjectForm'),
+  subjectId: document.getElementById('subjectId'),
+  subjectName: document.getElementById('subjectName'),
+  subjectColor: document.getElementById('subjectColor'),
+  deleteSubjectBtn: document.getElementById('deleteSubjectBtn'),
   settingsModal: document.getElementById('settingsModal'),
   closeSettingsBtn: document.getElementById('closeSettingsBtn'),
   cancelSettingsBtn: document.getElementById('cancelSettingsBtn'),
   settingsForm: document.getElementById('settingsForm'),
   setThemeLight: document.getElementById('setThemeLight'),
   setThemeDark: document.getElementById('setThemeDark'),
-  brandPresetList: document.getElementById('brandPresetList'),
+  brandDefaultBtn: document.getElementById('brandDefaultBtn'),
   setBrandColor: document.getElementById('setBrandColor'),
   setStartView: document.getElementById('setStartView'),
   setWeekStart: document.getElementById('setWeekStart'),
@@ -205,14 +253,15 @@ function sanitizeUrl(raw) {
 
 function hexToRgbTriplet(hex) {
   const clean = /^#[0-9A-Fa-f]{6}$/.test(hex) ? hex.slice(1) : 'FF6411';
-  const r = parseInt(clean.slice(0, 2), 16);
-  const g = parseInt(clean.slice(2, 4), 16);
-  const b = parseInt(clean.slice(4, 6), 16);
-  return { r, g, b };
+  return {
+    r: parseInt(clean.slice(0, 2), 16),
+    g: parseInt(clean.slice(2, 4), 16),
+    b: parseInt(clean.slice(4, 6), 16)
+  };
 }
 
 function applyBrandColor(hex) {
-  const valid = /^#[0-9A-Fa-f]{6}$/.test(hex) ? hex : '#FF6411';
+  const valid = /^#[0-9A-Fa-f]{6}$/.test(hex) ? hex : DEFAULT_BRAND_COLOR;
   const { r, g, b } = hexToRgbTriplet(valid);
   const sr = Math.min(255, Math.round(r + (255 - r) * 0.14));
   const sg = Math.min(255, Math.round(g + (255 - g) * 0.14));
@@ -224,8 +273,7 @@ function applyBrandColor(hex) {
 }
 
 function applyTheme(theme) {
-  const isDark = theme === 'dark';
-  document.documentElement.classList.toggle('dark', isDark);
+  document.documentElement.classList.toggle('dark', theme === 'dark');
   localStorage.setItem('vela_theme', theme);
 }
 
@@ -239,30 +287,17 @@ function updateSettingsThemeButtons() {
     : 'py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 flex items-center justify-center gap-1.5 text-sm font-medium';
 }
 
-function renderBrandPresets() {
-  dom.brandPresetList.replaceChildren();
-  for (const preset of BRAND_PRESETS) {
-    const active = state.draftBrandColor.toLowerCase() === preset.hex.toLowerCase();
-    const btn = el(
-      'button',
-      `w-7 h-7 rounded-full border-2 transition ${active ? 'scale-110 border-black dark:border-white' : 'border-transparent'}`
-    );
-    btn.type = 'button';
-    btn.title = preset.name;
-    btn.style.backgroundColor = preset.hex;
-    btn.addEventListener('click', () => {
-      state.draftBrandColor = preset.hex;
-      dom.setBrandColor.value = preset.hex;
-      applyBrandColor(preset.hex);
-      renderBrandPresets();
-    });
-    dom.brandPresetList.appendChild(btn);
-  }
+function updateBrandDefaultBtnStyle() {
+  const isDefault = state.draftBrandColor.toLowerCase() === DEFAULT_BRAND_COLOR.toLowerCase();
+  dom.brandDefaultBtn.className = isDefault
+    ? 'px-3 py-1.5 rounded-xl border-2 border-brand text-xs font-semibold flex items-center gap-2'
+    : 'px-3 py-1.5 rounded-xl border border-neutral-300 dark:border-neutral-700 text-xs font-medium flex items-center gap-2';
 }
 
 function formatReminderChipLabel(minutes) {
   const preset = REMINDER_PRESETS.find((p) => p.minutes === minutes);
   if (preset) return preset.label;
+  if (minutes >= 10080 && minutes % 10080 === 0) return `${minutes / 10080} สัปดาห์`;
   if (minutes >= 1440 && minutes % 1440 === 0) return `${minutes / 1440} วัน`;
   if (minutes >= 60 && minutes % 60 === 0) return `${minutes / 60} ชม.`;
   return `${minutes} นาที`;
@@ -292,9 +327,35 @@ function renderReminderChips(container, selectedList, onChange) {
   }
 }
 
+function renderHabitDayPicker() {
+  dom.habitDaysWrap.replaceChildren();
+  for (let i = 0; i < 7; i++) {
+    const active = state.draftHabitDays.includes(i);
+    const btn = el(
+      'button',
+      `py-1.5 rounded-lg text-xs border transition ${
+        active ? 'day-chip-active font-semibold' : 'border-neutral-300 dark:border-neutral-700'
+      }`,
+      DAY_NAMES_SHORT[i]
+    );
+    btn.type = 'button';
+    btn.addEventListener('click', () => {
+      if (active) {
+        if (state.draftHabitDays.length > 1) {
+          state.draftHabitDays = state.draftHabitDays.filter((d) => d !== i);
+        }
+      } else {
+        state.draftHabitDays = [...state.draftHabitDays, i].sort((a, b) => a - b);
+      }
+      renderHabitDayPicker();
+    });
+    dom.habitDaysWrap.appendChild(btn);
+  }
+}
+
 function getCategoryById(id) {
-  if (!id) return { name: '', color: state.profile.brandColor || '#FF6411' };
-  return state.categories.find((c) => c.id === id) || { name: '', color: state.profile.brandColor || '#FF6411' };
+  if (!id) return { name: '', color: state.profile.brandColor || DEFAULT_BRAND_COLOR };
+  return state.categories.find((c) => c.id === id) || { name: '', color: state.profile.brandColor || DEFAULT_BRAND_COLOR };
 }
 
 function getFilteredItems() {
@@ -363,9 +424,7 @@ function renderDayPanel() {
     if (lunar.isWanPhra) metaParts.push('วันพระ');
   }
   if (holiday) metaParts.push(holiday);
-  if (metaParts.length) {
-    dom.selectedDateMeta.appendChild(el('span', '', metaParts.join(' • ')));
-  }
+  if (metaParts.length) dom.selectedDateMeta.appendChild(el('span', '', metaParts.join(' • ')));
 
   const countdowns = state.items.filter((i) => i.type === 'countdown');
   dom.countdownList.replaceChildren();
@@ -380,7 +439,7 @@ function renderDayPanel() {
       const row = el('div', 'p-2.5 rounded-xl border border-neutral-200 dark:border-neutral-800 flex items-center justify-between cursor-pointer hover:border-brand');
       const left = el('div', 'flex items-center gap-2 min-w-0');
       left.appendChild(el('span', 'material-symbols-outlined text-[16px] text-brand shrink-0', 'hourglass_top'));
-      left.appendChild(el('span', 'text-sm font-medium truncate thai-text', cd.title));
+      left.appendChild(el('span', 'text-sm font-medium thai-truncate', cd.title));
       row.appendChild(left);
       row.appendChild(el('span', 'text-xs font-semibold text-brand shrink-0 ml-2', badge));
       row.addEventListener('click', () => openItemModal(cd));
@@ -413,14 +472,14 @@ function renderDayPanel() {
       card.appendChild(cb);
     } else {
       const iconBox = el('span', 'w-7 h-7 rounded-lg flex items-center justify-center text-white shrink-0 mt-0.5');
-      iconBox.style.backgroundColor = cat.color || state.profile.brandColor || '#FF6411';
+      iconBox.style.backgroundColor = cat.color || state.profile.brandColor || DEFAULT_BRAND_COLOR;
       iconBox.appendChild(el('span', 'material-symbols-outlined text-[16px]', typeMeta.icon));
       card.appendChild(iconBox);
     }
 
     const body = el('div', 'flex-1 min-w-0 cursor-pointer');
     const titleRow = el('div', 'flex items-center gap-1.5');
-    titleRow.appendChild(el('p', `text-sm font-semibold truncate thai-text ${item.completed ? 'line-through text-neutral-400' : ''}`, item.title));
+    titleRow.appendChild(el('p', `text-sm font-semibold thai-truncate ${item.completed ? 'line-through text-neutral-400' : ''}`, item.title));
     if (item.priority === 'high') titleRow.appendChild(el('span', 'text-[10px] px-1.5 py-0.5 rounded bg-brand text-white shrink-0', 'ด่วน'));
     body.appendChild(titleRow);
 
@@ -438,7 +497,7 @@ function renderDayPanel() {
     if (item.recurrence && item.recurrence !== 'none') sub.push('เกิดซ้ำ');
     body.appendChild(el('p', 'text-xs text-neutral-500 dark:text-neutral-400 mt-0.5', sub.join(' • ')));
 
-    if (item.location) body.appendChild(el('p', 'text-xs text-neutral-500 mt-1 truncate', `สถานที่ : ${item.location}`));
+    if (item.location) body.appendChild(el('p', 'text-xs text-neutral-500 mt-1 thai-truncate', `สถานที่ : ${item.location}`));
 
     const safeHref = sanitizeUrl(item.link);
     if (safeHref) {
@@ -469,6 +528,24 @@ async function moveItemToDate(itemId, targetDateKey) {
     endDate: newEnd,
     updatedAt: Date.now()
   });
+}
+
+async function saveCurrentTimerSession() {
+  if (!state.user || state.timer.elapsedSec < 1) return;
+  const durationSec = state.timer.elapsedSec;
+  const subjectId = state.timer.subjectId;
+  const mode = state.timer.mode;
+  state.timer.running = false;
+  state.timer.elapsedSec = 0;
+  state.timer.lastTick = null;
+  await addStudyLog(state.user.uid, {
+    subjectId,
+    mode,
+    durationSec,
+    dateKey: formatDateKey(new Date()),
+    createdAt: Date.now()
+  });
+  renderActiveView();
 }
 
 function renderActiveView() {
@@ -505,13 +582,115 @@ function renderActiveView() {
       renderActiveView();
     },
     onOpenHabitModal: openHabitModal,
+    onShiftHabitWeek: (delta) => {
+      state.habitWeekOffset = delta === 0 ? 0 : state.habitWeekOffset + delta;
+      renderActiveView();
+    },
     onToggleHabitLog: async (habit, dateKey) => {
       const logs = { ...(habit.logs || {}) };
       if (logs[dateKey]) delete logs[dateKey];
       else logs[dateKey] = true;
       await saveHabit(state.user.uid, habit.id, { logs });
     },
-    onOpenTimetableModal: openTimetableModal
+    onOpenTimetableModal: openTimetableModal,
+    onOpenSubjectModal: openSubjectModal,
+    onSelectTodoList: (listId) => {
+      state.selectedTodoListId = listId;
+      renderActiveView();
+    },
+    onCreateTodoList: async () => {
+      const name = prompt('ชื่อลิสต์ใหม่ (เช่น การบ้าน, เตรียมสอบ)');
+      if (!name || !name.trim()) return;
+      const color = prompt('โค้ดสี HEX (เว้นว่างเพื่อใช้สีธีมหลัก)', state.profile.brandColor || DEFAULT_BRAND_COLOR) || DEFAULT_BRAND_COLOR;
+      const validHex = /^#[0-9A-Fa-f]{6}$/.test(color.trim()) ? color.trim() : (state.profile.brandColor || DEFAULT_BRAND_COLOR);
+      const docRef = await saveTodoList(state.user.uid, null, {
+        name: name.trim(),
+        color: validHex,
+        sections: [{ id: 'general', title: 'รายการทั่วไป' }],
+        createdAt: Date.now()
+      });
+      state.selectedTodoListId = docRef.id;
+    },
+    onDeleteTodoList: async (list) => {
+      if (!confirm(`ต้องการลบลิสต์ "${list.name}" หรือไม่?`)) return;
+      const related = state.todoItems.filter((t) => t.listId === list.id);
+      for (const item of related) await removeTodoItem(state.user.uid, item.id);
+      await removeTodoList(state.user.uid, list.id);
+      state.selectedTodoListId = null;
+    },
+    onAddTodoSection: async (list) => {
+      const title = prompt('ชื่อหัวข้อย่อยใหม่');
+      if (!title || !title.trim()) return;
+      const existing = Array.isArray(list.sections) && list.sections.length > 0
+        ? list.sections
+        : [{ id: 'general', title: 'รายการทั่วไป' }];
+      const next = [...existing, { id: `sec_${Date.now()}`, title: title.trim() }];
+      await saveTodoList(state.user.uid, list.id, { sections: next });
+    },
+    onDeleteTodoSection: async (list, sectionId) => {
+      const next = (list.sections || []).filter((s) => s.id !== sectionId);
+      const related = state.todoItems.filter((t) => t.listId === list.id && (t.sectionId || 'general') === sectionId);
+      for (const item of related) await removeTodoItem(state.user.uid, item.id);
+      await saveTodoList(state.user.uid, list.id, {
+        sections: next.length > 0 ? next : [{ id: 'general', title: 'รายการทั่วไป' }]
+      });
+    },
+    onAddTodoItem: async (data) => {
+      await saveTodoItem(state.user.uid, null, {
+        ...data,
+        completed: false,
+        createdAt: Date.now()
+      });
+    },
+    onToggleTodoItem: async (item) => {
+      await saveTodoItem(state.user.uid, item.id, { completed: !item.completed });
+    },
+    onDeleteTodoItem: async (itemId) => {
+      await removeTodoItem(state.user.uid, itemId);
+    },
+    onFilterTodoSubject: (subjId) => {
+      state.todoSubjectFilter = subjId;
+      renderActiveView();
+    },
+    onSetTimerMode: (mode) => {
+      if (state.timer.running) return;
+      state.timer.mode = mode;
+      state.timer.elapsedSec = 0;
+      renderActiveView();
+    },
+    onSelectTimerSubject: (subjId) => {
+      state.timer.subjectId = subjId;
+      renderActiveView();
+    },
+    onSetCountdownMinutes: (mins) => {
+      state.timer.targetSec = mins * 60;
+      state.timer.elapsedSec = 0;
+      renderActiveView();
+    },
+    onToggleTimer: () => {
+      if (state.timer.running) {
+        state.timer.running = false;
+        state.timer.lastTick = null;
+      } else {
+        state.timer.running = true;
+        state.timer.lastTick = Date.now();
+      }
+      renderActiveView();
+    },
+    onResetTimer: () => {
+      state.timer.running = false;
+      state.timer.elapsedSec = 0;
+      state.timer.lastTick = null;
+      renderActiveView();
+    },
+    onSaveTimerSession: saveCurrentTimerSession,
+    onChangeStudyStatsPeriod: (p) => {
+      state.studyStatsPeriod = p;
+      renderActiveView();
+    },
+    onDeleteStudyLog: async (logId) => {
+      await removeStudyLog(state.user.uid, logId);
+    }
   };
 
   if (isCalendarView) {
@@ -529,6 +708,13 @@ function renderActiveView() {
     renderHabitsView(dom.featureLayout, state, handlers);
   } else if (state.view === 'timetable') {
     renderTimetableView(dom.featureLayout, state, handlers);
+  } else if (state.view === 'todo') {
+    if (!state.selectedTodoListId && state.todoLists.length > 0) {
+      state.selectedTodoListId = state.todoLists[0].id;
+    }
+    renderTodoView(dom.featureLayout, state, handlers);
+  } else if (state.view === 'timer') {
+    renderStudyTimerView(dom.featureLayout, state, handlers);
   }
 }
 
@@ -651,43 +837,95 @@ function openHabitModal(existing) {
     dom.habitModalTitle.textContent = 'แก้ไขพฤติกรรม';
     dom.habitId.value = existing.id;
     dom.habitName.value = existing.name || '';
-    dom.habitColor.value = existing.color || state.profile.brandColor || '#FF6411';
+    dom.habitColor.value = existing.color || state.profile.brandColor || DEFAULT_BRAND_COLOR;
+    state.draftHabitDays = Array.isArray(existing.targetDays) && existing.targetDays.length > 0
+      ? [...existing.targetDays]
+      : [0, 1, 2, 3, 4, 5, 6];
     dom.deleteHabitBtn.classList.remove('hidden');
   } else {
     dom.habitModalTitle.textContent = 'เพิ่มพฤติกรรม';
     dom.habitId.value = '';
     dom.habitName.value = '';
-    dom.habitColor.value = state.profile.brandColor || '#FF6411';
+    dom.habitColor.value = state.profile.brandColor || DEFAULT_BRAND_COLOR;
+    state.draftHabitDays = [0, 1, 2, 3, 4, 5, 6];
     dom.deleteHabitBtn.classList.add('hidden');
   }
+  renderHabitDayPicker();
   dom.habitModal.classList.remove('hidden');
   dom.habitName.focus();
 }
 
+function syncTimetableModalFields() {
+  const isEditing = Boolean(dom.slotId.value);
+  dom.slotMonFriWrap.classList.toggle('hidden', isEditing);
+  dom.slotDayWrap.classList.toggle('hidden', !isEditing && dom.slotMonFri.checked);
+}
+
+function applySlotTypePreset() {
+  if (dom.slotId.value) return;
+  const type = dom.slotType.value;
+  if (type === 'lunch') {
+    dom.slotSubject.value = 'พักเที่ยง';
+    dom.slotStartTime.value = '12:00';
+    dom.slotEndTime.value = '13:00';
+    dom.slotColor.value = state.profile.brandColor || DEFAULT_BRAND_COLOR;
+  } else if (type === 'free') {
+    dom.slotSubject.value = 'คาบว่าง';
+    dom.slotColor.value = '#737373';
+  } else if (dom.slotSubject.value === 'พักเที่ยง' || dom.slotSubject.value === 'คาบว่าง') {
+    dom.slotSubject.value = '';
+    dom.slotColor.value = state.profile.brandColor || DEFAULT_BRAND_COLOR;
+  }
+}
+
 function openTimetableModal(existing) {
   if (existing && !existing.isNew) {
-    dom.timetableModalTitle.textContent = 'แก้ไขตารางเรียน';
+    dom.timetableModalTitle.textContent = 'แก้ไขคาบเรียน';
     dom.slotId.value = existing.id;
+    dom.slotType.value = existing.slotType || 'class';
     dom.slotDay.value = String(existing.dayOfWeek);
+    dom.slotMonFri.checked = false;
     dom.slotSubject.value = existing.subject || '';
     dom.slotStartTime.value = existing.startTime || '08:30';
     dom.slotEndTime.value = existing.endTime || '09:30';
     dom.slotRoom.value = existing.room || '';
-    dom.slotColor.value = existing.color || state.profile.brandColor || '#FF6411';
+    dom.slotColor.value = existing.color || state.profile.brandColor || DEFAULT_BRAND_COLOR;
     dom.deleteSlotBtn.classList.remove('hidden');
   } else {
-    dom.timetableModalTitle.textContent = 'เพิ่มตารางเรียน';
+    dom.timetableModalTitle.textContent = 'เพิ่มคาบเรียน';
     dom.slotId.value = '';
-    dom.slotDay.value = existing ? String(existing.dayOfWeek) : '1';
+    dom.slotType.value = (existing && existing.slotType) || 'class';
+    dom.slotDay.value = existing && existing.dayOfWeek !== undefined ? String(existing.dayOfWeek) : '1';
+    dom.slotMonFri.checked = Boolean(existing && existing.monFri);
     dom.slotSubject.value = '';
     dom.slotStartTime.value = '08:30';
     dom.slotEndTime.value = '09:30';
     dom.slotRoom.value = '';
-    dom.slotColor.value = state.profile.brandColor || '#FF6411';
+    dom.slotColor.value = state.profile.brandColor || DEFAULT_BRAND_COLOR;
     dom.deleteSlotBtn.classList.add('hidden');
+    applySlotTypePreset();
   }
+  syncTimetableModalFields();
   dom.timetableModal.classList.remove('hidden');
   dom.slotSubject.focus();
+}
+
+function openSubjectModal(existing) {
+  if (existing) {
+    dom.subjectModalTitle.textContent = 'แก้ไขรายวิชา';
+    dom.subjectId.value = existing.id;
+    dom.subjectName.value = existing.name || '';
+    dom.subjectColor.value = existing.color || state.profile.brandColor || DEFAULT_BRAND_COLOR;
+    dom.deleteSubjectBtn.classList.remove('hidden');
+  } else {
+    dom.subjectModalTitle.textContent = 'เพิ่มรายวิชา';
+    dom.subjectId.value = '';
+    dom.subjectName.value = '';
+    dom.subjectColor.value = state.profile.brandColor || DEFAULT_BRAND_COLOR;
+    dom.deleteSubjectBtn.classList.add('hidden');
+  }
+  dom.subjectModal.classList.remove('hidden');
+  dom.subjectName.focus();
 }
 
 function renderSettingsCategories() {
@@ -700,9 +938,9 @@ function renderSettingsCategories() {
     const row = el('div', 'flex items-center justify-between px-2.5 py-1.5 rounded-lg border border-neutral-200 dark:border-neutral-800');
     const left = el('div', 'flex items-center gap-2');
     const dot = el('span', 'w-3 h-3 rounded-full');
-    dot.style.backgroundColor = cat.color || '#FF6411';
+    dot.style.backgroundColor = cat.color || DEFAULT_BRAND_COLOR;
     left.appendChild(dot);
-    left.appendChild(el('span', 'text-xs font-medium', cat.name));
+    left.appendChild(el('span', 'text-xs font-medium thai-text', cat.name));
     row.appendChild(left);
     const del = el('button', 'text-xs text-brand hover:underline', 'ลบ');
     del.type = 'button';
@@ -714,7 +952,7 @@ function renderSettingsCategories() {
 
 function openSettingsModal() {
   state.draftTheme = state.profile.theme || 'light';
-  state.draftBrandColor = state.profile.brandColor || '#FF6411';
+  state.draftBrandColor = state.profile.brandColor || DEFAULT_BRAND_COLOR;
   state.draftDefaultReminders = Array.isArray(state.profile.defaultReminders)
     ? [...state.profile.defaultReminders]
     : [15];
@@ -727,7 +965,7 @@ function openSettingsModal() {
   dom.setShowLunar.checked = Boolean(state.profile.showLunar);
   dom.setNotifications.checked = Boolean(state.profile.notificationsEnabled);
   updateSettingsThemeButtons();
-  renderBrandPresets();
+  updateBrandDefaultBtnStyle();
   refreshDefaultReminderChips();
   renderSettingsCategories();
   dom.settingsModal.classList.remove('hidden');
@@ -735,15 +973,15 @@ function openSettingsModal() {
 
 function closeSettingsModal() {
   applyTheme(state.profile.theme || 'light');
-  applyBrandColor(state.profile.brandColor || '#FF6411');
+  applyBrandColor(state.profile.brandColor || DEFAULT_BRAND_COLOR);
   dom.settingsModal.classList.add('hidden');
 }
 
 async function promptCreateCategory() {
   const name = prompt('ชื่อหมวดหมู่ใหม่');
   if (!name || !name.trim()) return;
-  const color = prompt('โค้ดสี HEX (เช่น #FF6411)', state.profile.brandColor || '#FF6411') || '#FF6411';
-  const validHex = /^#[0-9A-Fa-f]{6}$/.test(color.trim()) ? color.trim() : '#FF6411';
+  const color = prompt('โค้ดสี HEX (เช่น #FF6411)', state.profile.brandColor || DEFAULT_BRAND_COLOR) || DEFAULT_BRAND_COLOR;
+  const validHex = /^#[0-9A-Fa-f]{6}$/.test(color.trim()) ? color.trim() : DEFAULT_BRAND_COLOR;
   await createCategory(state.user.uid, name, validHex);
 }
 
@@ -784,7 +1022,7 @@ window.addEventListener('online', updateOnlineStatus);
 window.addEventListener('offline', updateOnlineStatus);
 updateOnlineStatus();
 applyTheme(localStorage.getItem('vela_theme') || 'light');
-applyBrandColor(localStorage.getItem('vela_brand_color') || '#FF6411');
+applyBrandColor(localStorage.getItem('vela_brand_color') || DEFAULT_BRAND_COLOR);
 
 dom.navTabs.forEach((btn) => {
   btn.addEventListener('click', () => {
@@ -861,10 +1099,17 @@ dom.setThemeDark.addEventListener('click', () => {
   updateSettingsThemeButtons();
 });
 
+dom.brandDefaultBtn.addEventListener('click', () => {
+  state.draftBrandColor = DEFAULT_BRAND_COLOR;
+  dom.setBrandColor.value = DEFAULT_BRAND_COLOR;
+  applyBrandColor(DEFAULT_BRAND_COLOR);
+  updateBrandDefaultBtnStyle();
+});
+
 dom.setBrandColor.addEventListener('input', (e) => {
   state.draftBrandColor = e.target.value;
   applyBrandColor(e.target.value);
-  renderBrandPresets();
+  updateBrandDefaultBtnStyle();
 });
 
 dom.addCustomDefaultReminderBtn.addEventListener('click', () => {
@@ -965,7 +1210,8 @@ dom.habitForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   const payload = {
     name: dom.habitName.value.trim(),
-    color: dom.habitColor.value || state.profile.brandColor || '#FF6411'
+    color: dom.habitColor.value || state.profile.brandColor || DEFAULT_BRAND_COLOR,
+    targetDays: [...state.draftHabitDays]
   };
   if (!dom.habitId.value) {
     payload.logs = {};
@@ -980,25 +1226,54 @@ dom.deleteHabitBtn.addEventListener('click', async () => {
   dom.habitModal.classList.add('hidden');
 });
 
+dom.slotType.addEventListener('change', applySlotTypePreset);
+dom.slotMonFri.addEventListener('change', syncTimetableModalFields);
 dom.closeTimetableModalBtn.addEventListener('click', () => dom.timetableModal.classList.add('hidden'));
 dom.cancelSlotBtn.addEventListener('click', () => dom.timetableModal.classList.add('hidden'));
 dom.timetableForm.addEventListener('submit', async (e) => {
   e.preventDefault();
-  const payload = {
-    dayOfWeek: Number(dom.slotDay.value),
+  const basePayload = {
+    slotType: dom.slotType.value || 'class',
     subject: dom.slotSubject.value.trim(),
     startTime: dom.slotStartTime.value,
     endTime: dom.slotEndTime.value,
     room: dom.slotRoom.value.trim(),
-    color: dom.slotColor.value || state.profile.brandColor || '#FF6411'
+    color: dom.slotColor.value || state.profile.brandColor || DEFAULT_BRAND_COLOR
   };
-  await saveTimetableSlot(state.user.uid, dom.slotId.value || null, payload);
+  if (!dom.slotId.value && dom.slotMonFri.checked) {
+    for (const dayIdx of [1, 2, 3, 4, 5]) {
+      await saveTimetableSlot(state.user.uid, null, { ...basePayload, dayOfWeek: dayIdx });
+    }
+  } else {
+    await saveTimetableSlot(state.user.uid, dom.slotId.value || null, {
+      ...basePayload,
+      dayOfWeek: Number(dom.slotDay.value)
+    });
+  }
   dom.timetableModal.classList.add('hidden');
 });
 dom.deleteSlotBtn.addEventListener('click', async () => {
   if (!dom.slotId.value) return;
   await removeTimetableSlot(state.user.uid, dom.slotId.value);
   dom.timetableModal.classList.add('hidden');
+});
+
+dom.closeSubjectModalBtn.addEventListener('click', () => dom.subjectModal.classList.add('hidden'));
+dom.cancelSubjectBtn.addEventListener('click', () => dom.subjectModal.classList.add('hidden'));
+dom.subjectForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const payload = {
+    name: dom.subjectName.value.trim(),
+    color: dom.subjectColor.value || state.profile.brandColor || DEFAULT_BRAND_COLOR
+  };
+  if (!dom.subjectId.value) payload.createdAt = Date.now();
+  await saveSubject(state.user.uid, dom.subjectId.value || null, payload);
+  dom.subjectModal.classList.add('hidden');
+});
+dom.deleteSubjectBtn.addEventListener('click', async () => {
+  if (!dom.subjectId.value) return;
+  await removeSubject(state.user.uid, dom.subjectId.value);
+  dom.subjectModal.classList.add('hidden');
 });
 
 dom.authTabLogin.addEventListener('click', () => setAuthMode('login'));
@@ -1029,12 +1304,45 @@ dom.googleLoginBtn.addEventListener('click', async () => {
   }
 });
 dom.logoutBtn.addEventListener('click', async () => {
+  dom.settingsModal.classList.add('hidden');
   state.unsubs.forEach((u) => u());
   state.unsubs = [];
   await logoutUser();
 });
 
-setInterval(() => checkUpcomingNotifications(state), 60000);
+setInterval(() => {
+  if (!state.timer.running) return;
+  const now = Date.now();
+  const delta = Math.floor((now - (state.timer.lastTick || now)) / 1000);
+  if (delta < 1) return;
+  state.timer.elapsedSec += delta;
+  state.timer.lastTick = now;
+
+  if (state.timer.mode === 'countdown' && state.timer.elapsedSec >= state.timer.targetSec) {
+    state.timer.elapsedSec = state.timer.targetSec;
+    saveCurrentTimerSession();
+    if ('Notification' in window && Notification.permission === 'granted') {
+      new Notification('Vela : หมดเวลาอ่านหนังสือแล้ว', {
+        body: 'บันทึกเวลาอ่านหนังสือให้เรียบร้อยแล้ว',
+        icon: 'assets/icon.svg'
+      });
+    }
+    return;
+  }
+
+  const clockEl = document.getElementById('timerClockDisplay');
+  if (clockEl) {
+    const shown = state.timer.mode === 'countdown'
+      ? Math.max(0, state.timer.targetSec - state.timer.elapsedSec)
+      : state.timer.elapsedSec;
+    clockEl.textContent = formatDurationClock(shown);
+  }
+}, 1000);
+
+setInterval(() => {
+  checkUpcomingNotifications(state);
+  if (state.user && state.view === 'dashboard') renderActiveView();
+}, 60000);
 
 watchAuth(async (user) => {
   state.unsubs.forEach((u) => u());
@@ -1050,7 +1358,7 @@ watchAuth(async (user) => {
   state.user = user;
   state.profile = await getUserProfile(user.uid);
   applyTheme(state.profile.theme || 'light');
-  applyBrandColor(state.profile.brandColor || '#FF6411');
+  applyBrandColor(state.profile.brandColor || DEFAULT_BRAND_COLOR);
   state.view = state.profile.startView || 'month';
 
   state.unsubs.push(
@@ -1071,6 +1379,25 @@ watchAuth(async (user) => {
     }),
     subscribeTimetable(user.uid, (slots) => {
       state.timetable = slots;
+      renderActiveView();
+    }),
+    subscribeSubjects(user.uid, (subjects) => {
+      state.subjects = subjects;
+      renderActiveView();
+    }),
+    subscribeTodoLists(user.uid, (lists) => {
+      state.todoLists = lists;
+      if (!lists.some((l) => l.id === state.selectedTodoListId)) {
+        state.selectedTodoListId = lists[0] ? lists[0].id : null;
+      }
+      renderActiveView();
+    }),
+    subscribeTodoItems(user.uid, (items) => {
+      state.todoItems = items;
+      renderActiveView();
+    }),
+    subscribeStudyLogs(user.uid, (logs) => {
+      state.studyLogs = logs;
       renderActiveView();
     })
   );
