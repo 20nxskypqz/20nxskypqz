@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vela-0.26.12.08.7';
+const CACHE_NAME = 'vela-0.26.12.08.8';
 const ASSETS = [
   './',
   './index.html',
@@ -13,6 +13,7 @@ const ASSETS = [
   './js/thai-calendar.js',
   './js/calendar-views.js',
   './js/features.js',
+  './js/study-todo.js',
   './js/app.js'
 ];
 
