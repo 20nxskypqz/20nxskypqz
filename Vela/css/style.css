@@ -58,17 +58,27 @@
 }
 
 .calendar-cell {
-  min-height: 84px;
+  min-height: 88px;
 }
 
 @media (min-width: 640px) {
   .calendar-cell {
-    min-height: 108px;
+    min-height: 112px;
   }
 }
 
 .thai-text {
-  line-height: 1.6;
+  line-height: 1.75;
+}
+
+.thai-truncate {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.75;
+  padding-top: 3px;
+  padding-bottom: 2px;
 }
 
 .type-btn-active {
