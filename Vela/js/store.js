@@ -96,3 +96,72 @@ export function saveTimetableSlot(uid, slotId, data) {
 export function removeTimetableSlot(uid, slotId) {
   return deleteDoc(doc(db, 'users', uid, 'timetable', slotId));
 }
+
+export function subscribeSubjects(uid, callback) {
+  const q = query(collection(db, 'users', uid, 'subjects'), orderBy('name'));
+  return onSnapshot(q, (snap) => {
+    callback(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+  });
+}
+
+export function saveSubject(uid, subjectId, data) {
+  if (subjectId) {
+    return updateDoc(doc(db, 'users', uid, 'subjects', subjectId), data);
+  }
+  return addDoc(collection(db, 'users', uid, 'subjects'), data);
+}
+
+export function removeSubject(uid, subjectId) {
+  return deleteDoc(doc(db, 'users', uid, 'subjects', subjectId));
+}
+
+export function subscribeTodoLists(uid, callback) {
+  const q = query(collection(db, 'users', uid, 'todoLists'), orderBy('createdAt'));
+  return onSnapshot(q, (snap) => {
+    callback(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+  });
+}
+
+export function saveTodoList(uid, listId, data) {
+  if (listId) {
+    return updateDoc(doc(db, 'users', uid, 'todoLists', listId), data);
+  }
+  return addDoc(collection(db, 'users', uid, 'todoLists'), data);
+}
+
+export function removeTodoList(uid, listId) {
+  return deleteDoc(doc(db, 'users', uid, 'todoLists', listId));
+}
+
+export function subscribeTodoItems(uid, callback) {
+  const q = query(collection(db, 'users', uid, 'todoItems'), orderBy('createdAt'));
+  return onSnapshot(q, (snap) => {
+    callback(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+  });
+}
+
+export function saveTodoItem(uid, itemId, data) {
+  if (itemId) {
+    return updateDoc(doc(db, 'users', uid, 'todoItems', itemId), data);
+  }
+  return addDoc(collection(db, 'users', uid, 'todoItems'), data);
+}
+
+export function removeTodoItem(uid, itemId) {
+  return deleteDoc(doc(db, 'users', uid, 'todoItems', itemId));
+}
+
+export function subscribeStudyLogs(uid, callback) {
+  const q = query(collection(db, 'users', uid, 'studyLogs'), orderBy('createdAt', 'desc'));
+  return onSnapshot(q, (snap) => {
+    callback(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+  });
+}
+
+export function addStudyLog(uid, data) {
+  return addDoc(collection(db, 'users', uid, 'studyLogs'), data);
+}
+
+export function removeStudyLog(uid, logId) {
+  return deleteDoc(doc(db, 'users', uid, 'studyLogs', logId));
+}
