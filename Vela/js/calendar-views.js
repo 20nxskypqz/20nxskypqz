@@ -150,7 +150,7 @@ export function renderMonthView(container, state, filteredItems, handlers) {
 
     const cell = el(
       'div',
-      `calendar-cell text-left p-1.5 rounded-xl border transition flex flex-col gap-1 overflow-hidden cursor-pointer ${
+      `calendar-cell text-left p-1.5 rounded-xl border transition flex flex-col gap-1 cursor-pointer min-w-0 ${
         isSelected
           ? 'border-brand ring-1 ring-brand bg-brand/5 dark:bg-brand/10'
           : 'border-neutral-200 dark:border-neutral-800 hover:border-brandSoft'
@@ -187,21 +187,21 @@ export function renderMonthView(container, state, filteredItems, handlers) {
     cell.appendChild(topRow);
 
     if (holiday) {
-      cell.appendChild(el('div', 'text-[10px] thai-text text-brand truncate w-full', holiday));
+      cell.appendChild(el('div', 'text-[10px] text-brand thai-truncate w-full', holiday));
     }
 
-    const pills = el('div', 'flex flex-col gap-1 w-full');
+    const pills = el('div', 'flex flex-col gap-1 w-full min-w-0');
     for (const item of dayItems.slice(0, 3)) {
       const cat = handlers.getCategory(item.categoryId);
       const meta = ITEM_TYPE_META[item.type] || ITEM_TYPE_META.event;
       const pill = el(
         'div',
-        `text-[11px] px-1.5 py-0.5 rounded text-white cursor-grab flex items-center gap-1 overflow-hidden ${item.completed ? 'line-through opacity-50' : ''}`
+        `text-[11px] px-1.5 rounded text-white cursor-grab flex items-center gap-1 min-w-0 ${item.completed ? 'line-through opacity-50' : ''}`
       );
       pill.style.backgroundColor = cat.color || state.profile.brandColor || '#FF6411';
       pill.draggable = true;
       pill.appendChild(el('span', 'material-symbols-outlined text-[12px] shrink-0', meta.icon));
-      pill.appendChild(el('span', 'truncate thai-text', item.title));
+      pill.appendChild(el('span', 'thai-truncate min-w-0 flex-1', item.title));
       pill.addEventListener('dragstart', (e) => {
         e.stopPropagation();
         e.dataTransfer.setData('text/plain', item.id);
@@ -247,7 +247,7 @@ export function renderWeekView(container, state, filteredItems, handlers) {
 
     const col = el(
       'div',
-      `rounded-xl border p-2.5 min-h-[140px] sm:min-h-[340px] flex flex-col gap-2 cursor-pointer transition ${
+      `rounded-xl border p-2.5 min-h-[140px] sm:min-h-[340px] flex flex-col gap-2 cursor-pointer transition min-w-0 ${
         isSelected ? 'border-brand bg-brand/5 dark:bg-brand/10' : 'border-neutral-200 dark:border-neutral-800'
       }`
     );
@@ -278,15 +278,15 @@ export function renderWeekView(container, state, filteredItems, handlers) {
     );
     col.appendChild(head);
 
-    if (holiday) col.appendChild(el('div', 'text-[11px] text-brand font-medium thai-text', holiday));
+    if (holiday) col.appendChild(el('div', 'text-[11px] text-brand font-medium thai-truncate', holiday));
 
-    const list = el('div', 'flex flex-col gap-1.5 flex-1');
+    const list = el('div', 'flex flex-col gap-1.5 flex-1 min-w-0');
     for (const item of dayItems) {
       const cat = handlers.getCategory(item.categoryId);
       const meta = ITEM_TYPE_META[item.type] || ITEM_TYPE_META.event;
       const card = el(
         'div',
-        `p-1.5 rounded-lg text-xs text-white cursor-grab ${item.completed ? 'line-through opacity-50' : ''}`
+        `px-1.5 py-1 rounded-lg text-xs text-white cursor-grab min-w-0 ${item.completed ? 'line-through opacity-50' : ''}`
       );
       card.style.backgroundColor = cat.color || state.profile.brandColor || '#FF6411';
       card.draggable = true;
@@ -297,9 +297,9 @@ export function renderWeekView(container, state, filteredItems, handlers) {
       if (!item.allDay && item.startTime) {
         card.appendChild(el('div', 'text-[10px] opacity-85', formatTimeDisplay(item.startTime, state.profile.timeFormat)));
       }
-      const titleLine = el('div', 'flex items-center gap-1 overflow-hidden');
+      const titleLine = el('div', 'flex items-center gap-1 min-w-0');
       titleLine.appendChild(el('span', 'material-symbols-outlined text-[13px] shrink-0', meta.icon));
-      titleLine.appendChild(el('span', 'font-medium truncate thai-text', item.title));
+      titleLine.appendChild(el('span', 'font-medium thai-truncate min-w-0 flex-1', item.title));
       card.appendChild(titleLine);
       card.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -378,7 +378,7 @@ export function renderDayView(container, state, filteredItems, handlers) {
       bar.style.backgroundColor = cat.color || state.profile.brandColor || '#FF6411';
       const left = el('div', 'flex items-center gap-1.5 min-w-0');
       left.appendChild(el('span', 'material-symbols-outlined text-[15px] shrink-0', meta.icon));
-      left.appendChild(el('span', 'font-semibold truncate thai-text', item.title));
+      left.appendChild(el('span', 'font-semibold thai-truncate min-w-0 flex-1', item.title));
       bar.appendChild(left);
       const tRange = item.endTime
         ? `${formatTimeDisplay(item.startTime, state.profile.timeFormat)} - ${formatTimeDisplay(item.endTime, state.profile.timeFormat)}`
@@ -477,7 +477,7 @@ export function renderAgendaView(container, state, filteredItems, handlers) {
       iconBox.appendChild(el('span', 'material-symbols-outlined text-[16px]', typeMeta.icon));
       left.appendChild(iconBox);
       const textWrap = el('div', 'min-w-0');
-      textWrap.appendChild(el('div', `text-sm font-semibold truncate thai-text ${item.completed ? 'line-through text-neutral-400' : ''}`, item.title));
+      textWrap.appendChild(el('div', `text-sm font-semibold thai-truncate ${item.completed ? 'line-through text-neutral-400' : ''}`, item.title));
       const meta = [typeMeta.label];
       if (cat.name) meta.push(cat.name);
       if (!item.allDay && item.startTime) meta.push(formatTimeDisplay(item.startTime, state.profile.timeFormat));
