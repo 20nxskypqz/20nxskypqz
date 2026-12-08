@@ -3,11 +3,26 @@ import { THAI_MONTHS, formatDateKey, getThaiHoliday, getLunarInfo } from './thai
 export const DAY_NAMES_SHORT = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
 export const DAY_NAMES_FULL = ['วันอาทิตย์', 'วันจันทร์', 'วันอังคาร', 'วันพุธ', 'วันพฤหัสบดี', 'วันศุกร์', 'วันเสาร์'];
 
+export const ITEM_TYPE_META = {
+  event: { label: 'กิจกรรม', icon: 'event' },
+  task: { label: 'สิ่งที่ต้องทำ', icon: 'check_circle' },
+  note: { label: 'โน้ต', icon: 'sticky_note_2' },
+  countdown: { label: 'นับถอยหลัง', icon: 'hourglass_top' }
+};
+
 export function el(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;
   if (text !== undefined && text !== null) node.textContent = text;
   return node;
+}
+
+export function createWanPhraIcon(label, sizeClass = 'w-4 h-4') {
+  const img = el('img', `${sizeClass} object-contain shrink-0`);
+  img.src = 'assets/wanphra.svg';
+  img.alt = 'วันพระ';
+  img.title = label ? `วันพระ (${label})` : 'วันพระ';
+  return img;
 }
 
 export function parseDateKey(key) {
@@ -77,7 +92,10 @@ export function renderCalendarHeaderTitle(state) {
   if (state.view === 'week') {
     const start = getWeekStartDate(focus, state.profile.weekStart);
     const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6);
-    return `${start.getDate()} ${THAI_MONTHS[start.getMonth()].slice(0, 3)} - ${end.getDate()} ${THAI_MONTHS[end.getMonth()].slice(0, 3)} ${formatYear(end.getFullYear(), yf)}`;
+    if (start.getMonth() === end.getMonth()) {
+      return `${start.getDate()} - ${end.getDate()} ${THAI_MONTHS[end.getMonth()]} ${formatYear(end.getFullYear(), yf)}`;
+    }
+    return `${start.getDate()} ${THAI_MONTHS[start.getMonth()]} - ${end.getDate()} ${THAI_MONTHS[end.getMonth()]} ${formatYear(end.getFullYear(), yf)}`;
   }
   if (state.view === 'day') {
     return `${DAY_NAMES_FULL[focus.getDay()]}ที่ ${focus.getDate()} ${THAI_MONTHS[focus.getMonth()]} ${formatYear(focus.getFullYear(), yf)}`;
@@ -164,26 +182,26 @@ export function renderMonthView(container, state, filteredItems, handlers) {
     topRow.appendChild(dateNum);
 
     if (lunar.isWanPhra) {
-      const dot = el('span', 'w-2 h-2 rounded-full bg-brandSoft', '');
-      dot.title = `วันพระ (${lunar.label})`;
-      topRow.appendChild(dot);
+      topRow.appendChild(createWanPhraIcon(lunar.label, 'w-4 h-4'));
     }
     cell.appendChild(topRow);
 
     if (holiday) {
-      cell.appendChild(el('div', 'text-[10px] leading-tight text-brand truncate w-full', holiday));
+      cell.appendChild(el('div', 'text-[10px] thai-text text-brand truncate w-full', holiday));
     }
 
-    const pills = el('div', 'flex flex-col gap-0.5 w-full');
+    const pills = el('div', 'flex flex-col gap-1 w-full');
     for (const item of dayItems.slice(0, 3)) {
       const cat = handlers.getCategory(item.categoryId);
+      const meta = ITEM_TYPE_META[item.type] || ITEM_TYPE_META.event;
       const pill = el(
         'div',
-        `text-[10px] px-1.5 py-0.5 rounded truncate text-white cursor-grab ${item.completed ? 'line-through opacity-50' : ''}`,
-        item.title
+        `text-[11px] px-1.5 py-0.5 rounded text-white cursor-grab flex items-center gap-1 overflow-hidden ${item.completed ? 'line-through opacity-50' : ''}`
       );
-      pill.style.backgroundColor = cat.color || '#FF6411';
+      pill.style.backgroundColor = cat.color || state.profile.brandColor || '#FF6411';
       pill.draggable = true;
+      pill.appendChild(el('span', 'material-symbols-outlined text-[12px] shrink-0', meta.icon));
+      pill.appendChild(el('span', 'truncate thai-text', item.title));
       pill.addEventListener('dragstart', (e) => {
         e.stopPropagation();
         e.dataTransfer.setData('text/plain', item.id);
@@ -197,7 +215,7 @@ export function renderMonthView(container, state, filteredItems, handlers) {
     }
 
     if (dayItems.length > 3) {
-      pills.appendChild(el('div', 'text-[10px] text-neutral-400', `+${dayItems.length - 3}`));
+      pills.appendChild(el('div', 'text-[10px] text-neutral-400 thai-text', `+${dayItems.length - 3}`));
     }
     cell.appendChild(pills);
 
@@ -223,6 +241,7 @@ export function renderWeekView(container, state, filteredItems, handlers) {
     const key = formatDateKey(d);
     const dayItems = getItemsForDate(filteredItems, key);
     const holiday = state.profile.showHolidays ? getThaiHoliday(d) : null;
+    const lunar = state.profile.showLunar ? getLunarInfo(d) : { isWanPhra: false, label: '' };
     const isToday = key === todayKey;
     const isSelected = key === state.selectedDate;
 
@@ -246,7 +265,10 @@ export function renderWeekView(container, state, filteredItems, handlers) {
     });
 
     const head = el('div', 'flex items-center justify-between pb-1.5 border-b border-neutral-200 dark:border-neutral-800');
-    head.appendChild(el('span', `text-xs font-semibold ${d.getDay() === 0 ? 'text-brand' : 'text-neutral-500'}`, DAY_NAMES_SHORT[d.getDay()]));
+    const leftHead = el('div', 'flex items-center gap-1');
+    leftHead.appendChild(el('span', `text-xs font-semibold ${d.getDay() === 0 ? 'text-brand' : 'text-neutral-500'}`, DAY_NAMES_SHORT[d.getDay()]));
+    if (lunar.isWanPhra) leftHead.appendChild(createWanPhraIcon(lunar.label, 'w-3.5 h-3.5'));
+    head.appendChild(leftHead);
     head.appendChild(
       el(
         'span',
@@ -256,16 +278,17 @@ export function renderWeekView(container, state, filteredItems, handlers) {
     );
     col.appendChild(head);
 
-    if (holiday) col.appendChild(el('div', 'text-[11px] text-brand font-medium', holiday));
+    if (holiday) col.appendChild(el('div', 'text-[11px] text-brand font-medium thai-text', holiday));
 
     const list = el('div', 'flex flex-col gap-1.5 flex-1');
     for (const item of dayItems) {
       const cat = handlers.getCategory(item.categoryId);
+      const meta = ITEM_TYPE_META[item.type] || ITEM_TYPE_META.event;
       const card = el(
         'div',
         `p-1.5 rounded-lg text-xs text-white cursor-grab ${item.completed ? 'line-through opacity-50' : ''}`
       );
-      card.style.backgroundColor = cat.color || '#FF6411';
+      card.style.backgroundColor = cat.color || state.profile.brandColor || '#FF6411';
       card.draggable = true;
       card.addEventListener('dragstart', (e) => {
         e.stopPropagation();
@@ -274,7 +297,10 @@ export function renderWeekView(container, state, filteredItems, handlers) {
       if (!item.allDay && item.startTime) {
         card.appendChild(el('div', 'text-[10px] opacity-85', formatTimeDisplay(item.startTime, state.profile.timeFormat)));
       }
-      card.appendChild(el('div', 'font-medium truncate', item.title));
+      const titleLine = el('div', 'flex items-center gap-1 overflow-hidden');
+      titleLine.appendChild(el('span', 'material-symbols-outlined text-[13px] shrink-0', meta.icon));
+      titleLine.appendChild(el('span', 'font-medium truncate thai-text', item.title));
+      card.appendChild(titleLine);
       card.addEventListener('click', (e) => {
         e.stopPropagation();
         handlers.onSelectDate(key);
@@ -301,13 +327,18 @@ export function renderDayView(container, state, filteredItems, handlers) {
   const banner = el('div', 'p-4 rounded-xl border border-neutral-200 dark:border-neutral-800 mb-3 flex flex-wrap items-center justify-between gap-2');
   const info = el('div');
   info.appendChild(el('div', 'font-bold text-lg', `${DAY_NAMES_FULL[d.getDay()]}ที่ ${d.getDate()} ${THAI_MONTHS[d.getMonth()]} ${formatYear(d.getFullYear(), state.profile.yearFormat)}`));
-  const sub = [];
+  const subRow = el('div', 'flex items-center gap-1.5 text-xs text-brand mt-0.5 flex-wrap');
+  const subParts = [];
   if (lunar) {
-    sub.push(lunar.label);
-    if (lunar.isWanPhra) sub.push('วันพระ');
+    if (lunar.isWanPhra) subRow.appendChild(createWanPhraIcon(lunar.label, 'w-4 h-4'));
+    subParts.push(lunar.label);
+    if (lunar.isWanPhra) subParts.push('วันพระ');
   }
-  if (holiday) sub.push(holiday);
-  if (sub.length) info.appendChild(el('div', 'text-xs text-brand mt-0.5', sub.join(' • ')));
+  if (holiday) subParts.push(holiday);
+  if (subParts.length) {
+    subRow.appendChild(el('span', '', subParts.join(' • ')));
+    info.appendChild(subRow);
+  }
   banner.appendChild(info);
   container.appendChild(banner);
 
@@ -318,9 +349,12 @@ export function renderDayView(container, state, filteredItems, handlers) {
     const wrap = el('div', 'flex flex-wrap gap-1.5');
     for (const item of allDayItems) {
       const cat = handlers.getCategory(item.categoryId);
-      const chip = el('button', `px-2.5 py-1 rounded-lg text-xs text-white font-medium ${item.completed ? 'line-through opacity-50' : ''}`, item.title);
+      const meta = ITEM_TYPE_META[item.type] || ITEM_TYPE_META.event;
+      const chip = el('button', `px-2.5 py-1 rounded-lg text-xs text-white font-medium flex items-center gap-1 ${item.completed ? 'line-through opacity-50' : ''}`);
       chip.type = 'button';
-      chip.style.backgroundColor = cat.color || '#FF6411';
+      chip.style.backgroundColor = cat.color || state.profile.brandColor || '#FF6411';
+      chip.appendChild(el('span', 'material-symbols-outlined text-[14px]', meta.icon));
+      chip.appendChild(el('span', 'thai-text', item.title));
       chip.addEventListener('click', () => handlers.onOpenItem(item));
       wrap.appendChild(chip);
     }
@@ -329,22 +363,27 @@ export function renderDayView(container, state, filteredItems, handlers) {
   }
 
   const timedItems = dayItems.filter((i) => !i.allDay && i.startTime);
-  const timeline = el('div', 'space-y-1.5');
-  for (let h = 6; h <= 23; h++) {
-    const hourStr = String(h).padStart(2, '0');
-    const slotItems = timedItems.filter((i) => i.startTime.startsWith(`${hourStr}:`));
+  const timeline = el('div', 'space-y-1');
+  for (let h = 0; h <= 24; h++) {
+    const isEndBoundary = h === 24;
+    const hourStr = isEndBoundary ? '00' : String(h).padStart(2, '0');
+    const slotItems = isEndBoundary ? [] : timedItems.filter((i) => i.startTime.startsWith(`${hourStr}:`));
     const row = el('div', 'flex gap-3 items-start py-1.5 border-t border-neutral-100 dark:border-neutral-800/80');
     row.appendChild(el('div', 'w-16 text-xs text-neutral-400 shrink-0 pt-0.5', formatTimeDisplay(`${hourStr}:00`, state.profile.timeFormat)));
-    const col = el('div', 'flex-1 space-y-1 min-h-[24px]');
+    const col = el('div', `flex-1 space-y-1 ${isEndBoundary ? 'min-h-[8px]' : 'min-h-[24px]'}`);
     for (const item of slotItems) {
       const cat = handlers.getCategory(item.categoryId);
-      const bar = el('div', 'p-2 rounded-lg text-xs text-white cursor-pointer flex items-center justify-between');
-      bar.style.backgroundColor = cat.color || '#FF6411';
-      bar.appendChild(el('span', 'font-semibold', item.title));
+      const meta = ITEM_TYPE_META[item.type] || ITEM_TYPE_META.event;
+      const bar = el('div', 'p-2 rounded-lg text-xs text-white cursor-pointer flex items-center justify-between gap-2');
+      bar.style.backgroundColor = cat.color || state.profile.brandColor || '#FF6411';
+      const left = el('div', 'flex items-center gap-1.5 min-w-0');
+      left.appendChild(el('span', 'material-symbols-outlined text-[15px] shrink-0', meta.icon));
+      left.appendChild(el('span', 'font-semibold truncate thai-text', item.title));
+      bar.appendChild(left);
       const tRange = item.endTime
         ? `${formatTimeDisplay(item.startTime, state.profile.timeFormat)} - ${formatTimeDisplay(item.endTime, state.profile.timeFormat)}`
         : formatTimeDisplay(item.startTime, state.profile.timeFormat);
-      bar.appendChild(el('span', 'opacity-85', tRange));
+      bar.appendChild(el('span', 'opacity-85 shrink-0', tRange));
       bar.addEventListener('click', () => handlers.onOpenItem(item));
       col.appendChild(bar);
     }
@@ -430,14 +469,17 @@ export function renderAgendaView(container, state, filteredItems, handlers) {
     const itemsBox = el('div', 'space-y-2');
     for (const item of list) {
       const cat = handlers.getCategory(item.categoryId);
+      const typeMeta = ITEM_TYPE_META[item.type] || ITEM_TYPE_META.event;
       const row = el('div', 'p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 hover:border-brand transition flex items-center justify-between gap-3 cursor-pointer');
       const left = el('div', 'flex items-center gap-2.5 min-w-0');
-      const dot = el('span', 'w-2.5 h-2.5 rounded-full shrink-0');
-      dot.style.backgroundColor = cat.color || '#FF6411';
-      left.appendChild(dot);
+      const iconBox = el('span', 'w-7 h-7 rounded-lg flex items-center justify-center text-white shrink-0');
+      iconBox.style.backgroundColor = cat.color || state.profile.brandColor || '#FF6411';
+      iconBox.appendChild(el('span', 'material-symbols-outlined text-[16px]', typeMeta.icon));
+      left.appendChild(iconBox);
       const textWrap = el('div', 'min-w-0');
-      textWrap.appendChild(el('div', `text-sm font-semibold truncate ${item.completed ? 'line-through text-neutral-400' : ''}`, item.title));
-      const meta = [cat.name];
+      textWrap.appendChild(el('div', `text-sm font-semibold truncate thai-text ${item.completed ? 'line-through text-neutral-400' : ''}`, item.title));
+      const meta = [typeMeta.label];
+      if (cat.name) meta.push(cat.name);
       if (!item.allDay && item.startTime) meta.push(formatTimeDisplay(item.startTime, state.profile.timeFormat));
       if (item.recurrence && item.recurrence !== 'none') meta.push('เกิดซ้ำ');
       textWrap.appendChild(el('div', 'text-xs text-neutral-500', meta.join(' • ')));
