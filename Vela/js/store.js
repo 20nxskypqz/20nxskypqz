@@ -8,11 +8,10 @@ import {
   deleteDoc,
   onSnapshot,
   query,
-  orderBy,
-  getDocs
+  orderBy
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import { db } from './firebase.js';
-import { DEFAULT_CATEGORIES, DEFAULT_PROFILE } from './config.js';
+import { DEFAULT_PROFILE } from './config.js';
 
 export async function getUserProfile(uid) {
   const ref = doc(db, 'users', uid);
@@ -26,16 +25,6 @@ export function updateUserProfile(uid, data) {
   return setDoc(doc(db, 'users', uid), data, { merge: true });
 }
 
-export async function ensureDefaultCategories(uid) {
-  const colRef = collection(db, 'users', uid, 'categories');
-  const snap = await getDocs(colRef);
-  if (snap.empty) {
-    for (const cat of DEFAULT_CATEGORIES) {
-      await addDoc(colRef, cat);
-    }
-  }
-}
-
 export function subscribeCategories(uid, callback) {
   const q = query(collection(db, 'users', uid, 'categories'), orderBy('name'));
   return onSnapshot(q, (snap) => {
@@ -46,8 +35,7 @@ export function subscribeCategories(uid, callback) {
 export function createCategory(uid, name, color) {
   return addDoc(collection(db, 'users', uid, 'categories'), {
     name: name.trim(),
-    color,
-    isDefault: false
+    color
   });
 }
 
