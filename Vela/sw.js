@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vela-0.26.12.08.1';
+const CACHE_NAME = 'vela-0.26.12.08.7';
 const ASSETS = [
   './',
   './index.html',
