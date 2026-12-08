@@ -1,4 +1,4 @@
-import { APP_VERSION, DEFAULT_PROFILE } from './config.js';
+import { APP_VERSION, BRAND_PRESETS, REMINDER_PRESETS, DEFAULT_PROFILE } from './config.js';
 import {
   loginWithGoogle,
   loginWithEmail,
@@ -9,7 +9,6 @@ import {
 import {
   getUserProfile,
   updateUserProfile,
-  ensureDefaultCategories,
   subscribeCategories,
   createCategory,
   removeCategory,
@@ -26,6 +25,8 @@ import {
 import { THAI_MONTHS, formatDateKey, getThaiHoliday, getLunarInfo } from './thai-calendar.js';
 import {
   el,
+  ITEM_TYPE_META,
+  createWanPhraIcon,
   parseDateKey,
   shiftDateKey,
   formatYear,
@@ -63,10 +64,15 @@ const state = {
   habits: [],
   timetable: [],
   selectedType: 'event',
+  draftItemReminders: [15],
+  draftDefaultReminders: [15],
+  draftTheme: 'light',
+  draftBrandColor: '#FF6411',
   unsubs: []
 };
 
 const dom = {
+  themeColorMeta: document.getElementById('themeColorMeta'),
   loginScreen: document.getElementById('loginScreen'),
   loginVersion: document.getElementById('loginVersion'),
   googleLoginBtn: document.getElementById('googleLoginBtn'),
@@ -82,9 +88,8 @@ const dom = {
   loginError: document.getElementById('loginError'),
   appShell: document.getElementById('appShell'),
   appVersion: document.getElementById('appVersion'),
+  syncDot: document.getElementById('syncDot'),
   syncStatus: document.getElementById('syncStatus'),
-  themeToggleBtn: document.getElementById('themeToggleBtn'),
-  themeToggleIcon: document.getElementById('themeToggleIcon'),
   settingsBtn: document.getElementById('settingsBtn'),
   logoutBtn: document.getElementById('logoutBtn'),
   navTabs: document.querySelectorAll('.nav-tab'),
@@ -103,6 +108,7 @@ const dom = {
   selectedDateMeta: document.getElementById('selectedDateMeta'),
   panelAddBtn: document.getElementById('panelAddBtn'),
   countdownSection: document.getElementById('countdownSection'),
+  addCountdownQuickBtn: document.getElementById('addCountdownQuickBtn'),
   countdownList: document.getElementById('countdownList'),
   dayItemsList: document.getElementById('dayItemsList'),
   itemModal: document.getElementById('itemModal'),
@@ -111,18 +117,32 @@ const dom = {
   cancelModalBtn: document.getElementById('cancelModalBtn'),
   itemForm: document.getElementById('itemForm'),
   itemId: document.getElementById('itemId'),
+  itemTitleLabel: document.getElementById('itemTitleLabel'),
   itemTitle: document.getElementById('itemTitle'),
+  allDayRecurrenceRow: document.getElementById('allDayRecurrenceRow'),
+  allDayWrap: document.getElementById('allDayWrap'),
+  recurrenceWrap: document.getElementById('recurrenceWrap'),
   itemAllDay: document.getElementById('itemAllDay'),
   itemRecurrence: document.getElementById('itemRecurrence'),
+  dateRow: document.getElementById('dateRow'),
+  startDateLabel: document.getElementById('startDateLabel'),
+  endDateWrap: document.getElementById('endDateWrap'),
   itemStartDate: document.getElementById('itemStartDate'),
   itemStartTime: document.getElementById('itemStartTime'),
   itemEndDate: document.getElementById('itemEndDate'),
   itemEndTime: document.getElementById('itemEndTime'),
   itemCategory: document.getElementById('itemCategory'),
   addCategoryBtn: document.getElementById('addCategoryBtn'),
+  priorityWrap: document.getElementById('priorityWrap'),
   itemPriority: document.getElementById('itemPriority'),
+  locationWrap: document.getElementById('locationWrap'),
   itemLocation: document.getElementById('itemLocation'),
   itemLink: document.getElementById('itemLink'),
+  itemRemindersSection: document.getElementById('itemRemindersSection'),
+  itemReminderChips: document.getElementById('itemReminderChips'),
+  customItemReminderInput: document.getElementById('customItemReminderInput'),
+  addCustomItemReminderBtn: document.getElementById('addCustomItemReminderBtn'),
+  itemDetailsLabel: document.getElementById('itemDetailsLabel'),
   itemDetails: document.getElementById('itemDetails'),
   deleteItemBtn: document.getElementById('deleteItemBtn'),
   typeButtons: document.querySelectorAll('.type-btn'),
@@ -152,6 +172,10 @@ const dom = {
   closeSettingsBtn: document.getElementById('closeSettingsBtn'),
   cancelSettingsBtn: document.getElementById('cancelSettingsBtn'),
   settingsForm: document.getElementById('settingsForm'),
+  setThemeLight: document.getElementById('setThemeLight'),
+  setThemeDark: document.getElementById('setThemeDark'),
+  brandPresetList: document.getElementById('brandPresetList'),
+  setBrandColor: document.getElementById('setBrandColor'),
   setStartView: document.getElementById('setStartView'),
   setWeekStart: document.getElementById('setWeekStart'),
   setTimeFormat: document.getElementById('setTimeFormat'),
@@ -159,6 +183,10 @@ const dom = {
   setShowHolidays: document.getElementById('setShowHolidays'),
   setShowLunar: document.getElementById('setShowLunar'),
   setNotifications: document.getElementById('setNotifications'),
+  defaultReminderChips: document.getElementById('defaultReminderChips'),
+  customDefaultReminderInput: document.getElementById('customDefaultReminderInput'),
+  addCustomDefaultReminderBtn: document.getElementById('addCustomDefaultReminderBtn'),
+  settingsAddCategoryBtn: document.getElementById('settingsAddCategoryBtn'),
   settingsCategoryList: document.getElementById('settingsCategoryList')
 };
 
@@ -175,21 +203,105 @@ function sanitizeUrl(raw) {
   }
 }
 
+function hexToRgbTriplet(hex) {
+  const clean = /^#[0-9A-Fa-f]{6}$/.test(hex) ? hex.slice(1) : 'FF6411';
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  return { r, g, b };
+}
+
+function applyBrandColor(hex) {
+  const valid = /^#[0-9A-Fa-f]{6}$/.test(hex) ? hex : '#FF6411';
+  const { r, g, b } = hexToRgbTriplet(valid);
+  const sr = Math.min(255, Math.round(r + (255 - r) * 0.14));
+  const sg = Math.min(255, Math.round(g + (255 - g) * 0.14));
+  const sb = Math.min(255, Math.round(b + (255 - b) * 0.14));
+  document.documentElement.style.setProperty('--brand-rgb', `${r} ${g} ${b}`);
+  document.documentElement.style.setProperty('--brand-soft-rgb', `${sr} ${sg} ${sb}`);
+  if (dom.themeColorMeta) dom.themeColorMeta.content = valid;
+  localStorage.setItem('vela_brand_color', valid);
+}
+
 function applyTheme(theme) {
   const isDark = theme === 'dark';
   document.documentElement.classList.toggle('dark', isDark);
-  dom.themeToggleIcon.textContent = isDark ? 'light_mode' : 'dark_mode';
   localStorage.setItem('vela_theme', theme);
 }
 
+function updateSettingsThemeButtons() {
+  const isDark = state.draftTheme === 'dark';
+  dom.setThemeLight.className = !isDark
+    ? 'py-2 rounded-xl border flex items-center justify-center gap-1.5 text-sm font-semibold bg-brand text-white border-brand'
+    : 'py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 flex items-center justify-center gap-1.5 text-sm font-medium';
+  dom.setThemeDark.className = isDark
+    ? 'py-2 rounded-xl border flex items-center justify-center gap-1.5 text-sm font-semibold bg-brand text-white border-brand'
+    : 'py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 flex items-center justify-center gap-1.5 text-sm font-medium';
+}
+
+function renderBrandPresets() {
+  dom.brandPresetList.replaceChildren();
+  for (const preset of BRAND_PRESETS) {
+    const active = state.draftBrandColor.toLowerCase() === preset.hex.toLowerCase();
+    const btn = el(
+      'button',
+      `w-7 h-7 rounded-full border-2 transition ${active ? 'scale-110 border-black dark:border-white' : 'border-transparent'}`
+    );
+    btn.type = 'button';
+    btn.title = preset.name;
+    btn.style.backgroundColor = preset.hex;
+    btn.addEventListener('click', () => {
+      state.draftBrandColor = preset.hex;
+      dom.setBrandColor.value = preset.hex;
+      applyBrandColor(preset.hex);
+      renderBrandPresets();
+    });
+    dom.brandPresetList.appendChild(btn);
+  }
+}
+
+function formatReminderChipLabel(minutes) {
+  const preset = REMINDER_PRESETS.find((p) => p.minutes === minutes);
+  if (preset) return preset.label;
+  if (minutes >= 1440 && minutes % 1440 === 0) return `${minutes / 1440} วัน`;
+  if (minutes >= 60 && minutes % 60 === 0) return `${minutes / 60} ชม.`;
+  return `${minutes} นาที`;
+}
+
+function renderReminderChips(container, selectedList, onChange) {
+  container.replaceChildren();
+  const presetMinutes = REMINDER_PRESETS.map((p) => p.minutes);
+  const customMinutes = selectedList.filter((m) => !presetMinutes.includes(m)).sort((a, b) => a - b);
+  const allOptions = [...presetMinutes, ...customMinutes];
+
+  for (const min of allOptions) {
+    const active = selectedList.includes(min);
+    const btn = el(
+      'button',
+      `px-2.5 py-1 rounded-lg text-xs border transition ${
+        active ? 'reminder-chip-active font-semibold' : 'border-neutral-300 dark:border-neutral-700 hover:border-brand'
+      }`,
+      formatReminderChipLabel(min)
+    );
+    btn.type = 'button';
+    btn.addEventListener('click', () => {
+      const next = active ? selectedList.filter((v) => v !== min) : [...selectedList, min];
+      onChange(next.sort((a, b) => a - b));
+    });
+    container.appendChild(btn);
+  }
+}
+
 function getCategoryById(id) {
-  return state.categories.find((c) => c.id === id) || { name: 'ทั่วไป', color: '#FF6411' };
+  if (!id) return { name: '', color: state.profile.brandColor || '#FF6411' };
+  return state.categories.find((c) => c.id === id) || { name: '', color: state.profile.brandColor || '#FF6411' };
 }
 
 function getFilteredItems() {
   const q = state.searchQuery.trim().toLowerCase();
   return state.items.filter((item) => {
-    if (state.filterCategory !== 'all' && item.categoryId !== state.filterCategory) return false;
+    if (state.filterCategory === 'none' && item.categoryId) return false;
+    if (state.filterCategory !== 'all' && state.filterCategory !== 'none' && item.categoryId !== state.filterCategory) return false;
     if (!q) return true;
     return (
       (item.title || '').toLowerCase().includes(q) ||
@@ -202,18 +314,24 @@ function getFilteredItems() {
 function renderCategorySelects() {
   const currentFormVal = dom.itemCategory.value;
   dom.itemCategory.replaceChildren();
+  const noneOpt = el('option', '', 'ไม่มีหมวดหมู่');
+  noneOpt.value = '';
+  dom.itemCategory.appendChild(noneOpt);
   for (const cat of state.categories) {
     const opt = el('option', '', cat.name);
     opt.value = cat.id;
     dom.itemCategory.appendChild(opt);
   }
-  if (currentFormVal) dom.itemCategory.value = currentFormVal;
+  dom.itemCategory.value = currentFormVal || '';
 
   const currentFilter = dom.categoryFilter.value;
   dom.categoryFilter.replaceChildren();
   const allOpt = el('option', '', 'ทุกหมวดหมู่');
   allOpt.value = 'all';
   dom.categoryFilter.appendChild(allOpt);
+  const noCatOpt = el('option', '', 'ไม่มีหมวดหมู่');
+  noCatOpt.value = 'none';
+  dom.categoryFilter.appendChild(noCatOpt);
   for (const cat of state.categories) {
     const opt = el('option', '', cat.name);
     opt.value = cat.id;
@@ -237,13 +355,17 @@ function renderDayPanel() {
   const lunar = state.profile.showLunar ? getLunarInfo(d) : null;
 
   dom.selectedDateTitle.textContent = `${d.getDate()} ${THAI_MONTHS[d.getMonth()]} ${formatYear(d.getFullYear(), state.profile.yearFormat)}`;
+  dom.selectedDateMeta.replaceChildren();
   const metaParts = [];
   if (lunar) {
+    if (lunar.isWanPhra) dom.selectedDateMeta.appendChild(createWanPhraIcon(lunar.label, 'w-4 h-4'));
     metaParts.push(lunar.label);
     if (lunar.isWanPhra) metaParts.push('วันพระ');
   }
   if (holiday) metaParts.push(holiday);
-  dom.selectedDateMeta.textContent = metaParts.join(' • ');
+  if (metaParts.length) {
+    dom.selectedDateMeta.appendChild(el('span', '', metaParts.join(' • ')));
+  }
 
   const countdowns = state.items.filter((i) => i.type === 'countdown');
   dom.countdownList.replaceChildren();
@@ -256,7 +378,10 @@ function renderDayPanel() {
       const diff = Math.round((target - todayZero) / 86400000);
       const badge = diff > 0 ? `อีก ${diff} วัน` : diff === 0 ? 'วันนี้' : `ผ่านมาแล้ว ${Math.abs(diff)} วัน`;
       const row = el('div', 'p-2.5 rounded-xl border border-neutral-200 dark:border-neutral-800 flex items-center justify-between cursor-pointer hover:border-brand');
-      row.appendChild(el('span', 'text-sm font-medium truncate', cd.title));
+      const left = el('div', 'flex items-center gap-2 min-w-0');
+      left.appendChild(el('span', 'material-symbols-outlined text-[16px] text-brand shrink-0', 'hourglass_top'));
+      left.appendChild(el('span', 'text-sm font-medium truncate thai-text', cd.title));
+      row.appendChild(left);
       row.appendChild(el('span', 'text-xs font-semibold text-brand shrink-0 ml-2', badge));
       row.addEventListener('click', () => openItemModal(cd));
       dom.countdownList.appendChild(row);
@@ -272,10 +397,9 @@ function renderDayPanel() {
     return;
   }
 
-  const typeLabels = { event: 'กิจกรรม', task: 'สิ่งที่ต้องทำ', note: 'โน้ต', countdown: 'นับถอยหลัง' };
-
   for (const item of dayItems) {
     const cat = getCategoryById(item.categoryId);
+    const typeMeta = ITEM_TYPE_META[item.type] || ITEM_TYPE_META.event;
     const card = el('div', 'p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 hover:border-brand transition flex items-start gap-2.5');
 
     if (item.type === 'task') {
@@ -288,24 +412,28 @@ function renderDayPanel() {
       });
       card.appendChild(cb);
     } else {
-      const bar = el('span', 'w-1.5 h-8 rounded-full shrink-0 mt-0.5');
-      bar.style.backgroundColor = cat.color || '#FF6411';
-      card.appendChild(bar);
+      const iconBox = el('span', 'w-7 h-7 rounded-lg flex items-center justify-center text-white shrink-0 mt-0.5');
+      iconBox.style.backgroundColor = cat.color || state.profile.brandColor || '#FF6411';
+      iconBox.appendChild(el('span', 'material-symbols-outlined text-[16px]', typeMeta.icon));
+      card.appendChild(iconBox);
     }
 
     const body = el('div', 'flex-1 min-w-0 cursor-pointer');
     const titleRow = el('div', 'flex items-center gap-1.5');
-    titleRow.appendChild(el('p', `text-sm font-semibold truncate ${item.completed ? 'line-through text-neutral-400' : ''}`, item.title));
+    titleRow.appendChild(el('p', `text-sm font-semibold truncate thai-text ${item.completed ? 'line-through text-neutral-400' : ''}`, item.title));
     if (item.priority === 'high') titleRow.appendChild(el('span', 'text-[10px] px-1.5 py-0.5 rounded bg-brand text-white shrink-0', 'ด่วน'));
     body.appendChild(titleRow);
 
-    const sub = [typeLabels[item.type] || item.type, cat.name];
-    if (!item.allDay && item.startTime) {
-      const tStart = formatTimeDisplay(item.startTime, state.profile.timeFormat);
-      const tEnd = item.endTime ? formatTimeDisplay(item.endTime, state.profile.timeFormat) : '';
-      sub.push(tEnd ? `${tStart} - ${tEnd}` : tStart);
-    } else {
-      sub.push('ตลอดวัน');
+    const sub = [typeMeta.label];
+    if (cat.name) sub.push(cat.name);
+    if (item.type !== 'note') {
+      if (!item.allDay && item.startTime) {
+        const tStart = formatTimeDisplay(item.startTime, state.profile.timeFormat);
+        const tEnd = item.endTime ? formatTimeDisplay(item.endTime, state.profile.timeFormat) : '';
+        sub.push(tEnd ? `${tStart} - ${tEnd}` : tStart);
+      } else {
+        sub.push('ตลอดวัน');
+      }
     }
     if (item.recurrence && item.recurrence !== 'none') sub.push('เกิดซ้ำ');
     body.appendChild(el('p', 'text-xs text-neutral-500 dark:text-neutral-400 mt-0.5', sub.join(' • ')));
@@ -359,9 +487,9 @@ function renderActiveView() {
       renderActiveView();
     },
     onOpenItem: (item) => openItemModal(item),
-    onQuickAdd: (key) => {
+    onQuickAdd: (key, presetType = 'event') => {
       if (key) state.selectedDate = key;
-      openItemModal(null);
+      openItemModal(null, presetType);
     },
     onMoveItem: moveItemToDate,
     onJumpMonth: (y, m) => {
@@ -404,6 +532,13 @@ function renderActiveView() {
   }
 }
 
+function toggleTimeInputs() {
+  const isNote = state.selectedType === 'note';
+  const hidden = isNote || dom.itemAllDay.checked;
+  dom.itemStartTime.classList.toggle('hidden', hidden);
+  dom.itemEndTime.classList.toggle('hidden', hidden || state.selectedType !== 'event');
+}
+
 function setActiveType(type) {
   state.selectedType = type;
   for (const btn of dom.typeButtons) {
@@ -412,20 +547,64 @@ function setActiveType(type) {
     btn.classList.toggle('border-neutral-300', !active);
     btn.classList.toggle('dark:border-neutral-700', !active);
   }
+
+  const isEvent = type === 'event';
+  const isTask = type === 'task';
+  const isNote = type === 'note';
+  const isCountdown = type === 'countdown';
+
+  if (isEvent) {
+    dom.itemTitleLabel.textContent = 'ชื่อกิจกรรม';
+    dom.startDateLabel.textContent = 'เริ่ม';
+    dom.itemDetailsLabel.textContent = 'รายละเอียดเพิ่มเติม';
+    dom.itemDetails.rows = 3;
+  } else if (isTask) {
+    dom.itemTitleLabel.textContent = 'สิ่งที่ต้องทำ';
+    dom.startDateLabel.textContent = 'กำหนดส่ง';
+    dom.itemDetailsLabel.textContent = 'รายละเอียดงาน';
+    dom.itemDetails.rows = 3;
+  } else if (isNote) {
+    dom.itemTitleLabel.textContent = 'หัวข้อโน้ต';
+    dom.startDateLabel.textContent = 'วันที่บันทึก';
+    dom.itemDetailsLabel.textContent = 'เนื้อหาโน้ต';
+    dom.itemDetails.rows = 6;
+  } else if (isCountdown) {
+    dom.itemTitleLabel.textContent = 'ชื่อวันสำคัญที่นับถอยหลัง';
+    dom.startDateLabel.textContent = 'วันเป้าหมาย';
+    dom.itemDetailsLabel.textContent = 'รายละเอียด / เป้าหมาย';
+    dom.itemDetails.rows = 3;
+  }
+
+  dom.allDayRecurrenceRow.classList.toggle('hidden', isNote);
+  dom.recurrenceWrap.classList.toggle('hidden', isCountdown || isNote);
+  dom.endDateWrap.classList.toggle('hidden', !isEvent);
+  dom.dateRow.classList.toggle('sm:grid-cols-2', isEvent);
+  dom.priorityWrap.classList.toggle('hidden', isNote);
+  dom.locationWrap.classList.toggle('hidden', !isEvent);
+  dom.itemRemindersSection.classList.toggle('hidden', isNote);
+
+  toggleTimeInputs();
 }
 
-function toggleTimeInputs() {
-  const hidden = dom.itemAllDay.checked;
-  dom.itemStartTime.classList.toggle('hidden', hidden);
-  dom.itemEndTime.classList.toggle('hidden', hidden);
+function refreshItemReminderChips() {
+  renderReminderChips(dom.itemReminderChips, state.draftItemReminders, (next) => {
+    state.draftItemReminders = next;
+    refreshItemReminderChips();
+  });
 }
 
-function openItemModal(existing = null) {
+function refreshDefaultReminderChips() {
+  renderReminderChips(dom.defaultReminderChips, state.draftDefaultReminders, (next) => {
+    state.draftDefaultReminders = next;
+    refreshDefaultReminderChips();
+  });
+}
+
+function openItemModal(existing = null, presetType = 'event') {
   renderCategorySelects();
   if (existing) {
     dom.modalTitle.textContent = 'แก้ไขรายการ';
     dom.itemId.value = existing.id;
-    setActiveType(existing.type || 'event');
     dom.itemTitle.value = existing.title || '';
     dom.itemAllDay.checked = Boolean(existing.allDay);
     dom.itemRecurrence.value = existing.recurrence || 'none';
@@ -433,16 +612,19 @@ function openItemModal(existing = null) {
     dom.itemStartTime.value = existing.startTime || '';
     dom.itemEndDate.value = existing.endDate || existing.startDate || state.selectedDate;
     dom.itemEndTime.value = existing.endTime || '';
-    if (existing.categoryId) dom.itemCategory.value = existing.categoryId;
+    dom.itemCategory.value = existing.categoryId || '';
     dom.itemPriority.value = existing.priority || 'normal';
     dom.itemLocation.value = existing.location || '';
     dom.itemLink.value = existing.link || '';
     dom.itemDetails.value = existing.details || '';
+    state.draftItemReminders = Array.isArray(existing.reminders)
+      ? [...existing.reminders]
+      : [...(state.profile.defaultReminders || [15])];
     dom.deleteItemBtn.classList.remove('hidden');
+    setActiveType(existing.type || 'event');
   } else {
     dom.modalTitle.textContent = 'เพิ่มรายการ';
     dom.itemId.value = '';
-    setActiveType('event');
     dom.itemTitle.value = '';
     dom.itemAllDay.checked = true;
     dom.itemRecurrence.value = 'none';
@@ -450,13 +632,16 @@ function openItemModal(existing = null) {
     dom.itemStartTime.value = '09:00';
     dom.itemEndDate.value = state.selectedDate;
     dom.itemEndTime.value = '10:00';
+    dom.itemCategory.value = '';
     dom.itemPriority.value = 'normal';
     dom.itemLocation.value = '';
     dom.itemLink.value = '';
     dom.itemDetails.value = '';
+    state.draftItemReminders = [...(state.profile.defaultReminders || [15])];
     dom.deleteItemBtn.classList.add('hidden');
+    setActiveType(presetType);
   }
-  toggleTimeInputs();
+  refreshItemReminderChips();
   dom.itemModal.classList.remove('hidden');
   dom.itemTitle.focus();
 }
@@ -466,13 +651,13 @@ function openHabitModal(existing) {
     dom.habitModalTitle.textContent = 'แก้ไขพฤติกรรม';
     dom.habitId.value = existing.id;
     dom.habitName.value = existing.name || '';
-    dom.habitColor.value = existing.color || '#FF6411';
+    dom.habitColor.value = existing.color || state.profile.brandColor || '#FF6411';
     dom.deleteHabitBtn.classList.remove('hidden');
   } else {
     dom.habitModalTitle.textContent = 'เพิ่มพฤติกรรม';
     dom.habitId.value = '';
     dom.habitName.value = '';
-    dom.habitColor.value = '#FF6411';
+    dom.habitColor.value = state.profile.brandColor || '#FF6411';
     dom.deleteHabitBtn.classList.add('hidden');
   }
   dom.habitModal.classList.remove('hidden');
@@ -488,7 +673,7 @@ function openTimetableModal(existing) {
     dom.slotStartTime.value = existing.startTime || '08:30';
     dom.slotEndTime.value = existing.endTime || '09:30';
     dom.slotRoom.value = existing.room || '';
-    dom.slotColor.value = existing.color || '#FF6411';
+    dom.slotColor.value = existing.color || state.profile.brandColor || '#FF6411';
     dom.deleteSlotBtn.classList.remove('hidden');
   } else {
     dom.timetableModalTitle.textContent = 'เพิ่มตารางเรียน';
@@ -498,7 +683,7 @@ function openTimetableModal(existing) {
     dom.slotStartTime.value = '08:30';
     dom.slotEndTime.value = '09:30';
     dom.slotRoom.value = '';
-    dom.slotColor.value = '#FF6411';
+    dom.slotColor.value = state.profile.brandColor || '#FF6411';
     dom.deleteSlotBtn.classList.add('hidden');
   }
   dom.timetableModal.classList.remove('hidden');
@@ -507,6 +692,10 @@ function openTimetableModal(existing) {
 
 function renderSettingsCategories() {
   dom.settingsCategoryList.replaceChildren();
+  if (state.categories.length === 0) {
+    dom.settingsCategoryList.appendChild(el('p', 'text-xs text-neutral-400 text-center py-2', 'ยังไม่มีหมวดหมู่'));
+    return;
+  }
   for (const cat of state.categories) {
     const row = el('div', 'flex items-center justify-between px-2.5 py-1.5 rounded-lg border border-neutral-200 dark:border-neutral-800');
     const left = el('div', 'flex items-center gap-2');
@@ -515,17 +704,21 @@ function renderSettingsCategories() {
     left.appendChild(dot);
     left.appendChild(el('span', 'text-xs font-medium', cat.name));
     row.appendChild(left);
-    if (!cat.isDefault) {
-      const del = el('button', 'text-xs text-brand hover:underline', 'ลบ');
-      del.type = 'button';
-      del.addEventListener('click', () => removeCategory(state.user.uid, cat.id));
-      row.appendChild(del);
-    }
+    const del = el('button', 'text-xs text-brand hover:underline', 'ลบ');
+    del.type = 'button';
+    del.addEventListener('click', () => removeCategory(state.user.uid, cat.id));
+    row.appendChild(del);
     dom.settingsCategoryList.appendChild(row);
   }
 }
 
 function openSettingsModal() {
+  state.draftTheme = state.profile.theme || 'light';
+  state.draftBrandColor = state.profile.brandColor || '#FF6411';
+  state.draftDefaultReminders = Array.isArray(state.profile.defaultReminders)
+    ? [...state.profile.defaultReminders]
+    : [15];
+  dom.setBrandColor.value = state.draftBrandColor;
   dom.setStartView.value = state.profile.startView || 'month';
   dom.setWeekStart.value = String(state.profile.weekStart || 0);
   dom.setTimeFormat.value = state.profile.timeFormat || '24';
@@ -533,8 +726,25 @@ function openSettingsModal() {
   dom.setShowHolidays.checked = Boolean(state.profile.showHolidays);
   dom.setShowLunar.checked = Boolean(state.profile.showLunar);
   dom.setNotifications.checked = Boolean(state.profile.notificationsEnabled);
+  updateSettingsThemeButtons();
+  renderBrandPresets();
+  refreshDefaultReminderChips();
   renderSettingsCategories();
   dom.settingsModal.classList.remove('hidden');
+}
+
+function closeSettingsModal() {
+  applyTheme(state.profile.theme || 'light');
+  applyBrandColor(state.profile.brandColor || '#FF6411');
+  dom.settingsModal.classList.add('hidden');
+}
+
+async function promptCreateCategory() {
+  const name = prompt('ชื่อหมวดหมู่ใหม่');
+  if (!name || !name.trim()) return;
+  const color = prompt('โค้ดสี HEX (เช่น #FF6411)', state.profile.brandColor || '#FF6411') || '#FF6411';
+  const validHex = /^#[0-9A-Fa-f]{6}$/.test(color.trim()) ? color.trim() : '#FF6411';
+  await createCategory(state.user.uid, name, validHex);
 }
 
 function setAuthMode(mode) {
@@ -565,13 +775,16 @@ function mapAuthError(code) {
 }
 
 function updateOnlineStatus() {
-  dom.syncStatus.textContent = navigator.onLine ? 'ซิงค์ออนไลน์' : 'โหมดออฟไลน์';
+  const online = navigator.onLine;
+  dom.syncStatus.textContent = online ? 'ออนไลน์' : 'ออฟไลน์';
+  dom.syncDot.className = `w-2 h-2 rounded-full ${online ? 'bg-green-500' : 'bg-red-500'}`;
 }
 
 window.addEventListener('online', updateOnlineStatus);
 window.addEventListener('offline', updateOnlineStatus);
 updateOnlineStatus();
 applyTheme(localStorage.getItem('vela_theme') || 'light');
+applyBrandColor(localStorage.getItem('vela_brand_color') || '#FF6411');
 
 dom.navTabs.forEach((btn) => {
   btn.addEventListener('click', () => {
@@ -631,16 +844,38 @@ dom.categoryFilter.addEventListener('change', (e) => {
   renderActiveView();
 });
 
-dom.themeToggleBtn.addEventListener('click', () => {
-  const next = document.documentElement.classList.contains('dark') ? 'light' : 'dark';
-  applyTheme(next);
-  state.profile.theme = next;
-  if (state.user) updateUserProfile(state.user.uid, { theme: next });
+dom.settingsBtn.addEventListener('click', openSettingsModal);
+dom.closeSettingsBtn.addEventListener('click', closeSettingsModal);
+dom.cancelSettingsBtn.addEventListener('click', closeSettingsModal);
+dom.settingsAddCategoryBtn.addEventListener('click', promptCreateCategory);
+
+dom.setThemeLight.addEventListener('click', () => {
+  state.draftTheme = 'light';
+  applyTheme('light');
+  updateSettingsThemeButtons();
 });
 
-dom.settingsBtn.addEventListener('click', openSettingsModal);
-dom.closeSettingsBtn.addEventListener('click', () => dom.settingsModal.classList.add('hidden'));
-dom.cancelSettingsBtn.addEventListener('click', () => dom.settingsModal.classList.add('hidden'));
+dom.setThemeDark.addEventListener('click', () => {
+  state.draftTheme = 'dark';
+  applyTheme('dark');
+  updateSettingsThemeButtons();
+});
+
+dom.setBrandColor.addEventListener('input', (e) => {
+  state.draftBrandColor = e.target.value;
+  applyBrandColor(e.target.value);
+  renderBrandPresets();
+});
+
+dom.addCustomDefaultReminderBtn.addEventListener('click', () => {
+  const val = parseInt(dom.customDefaultReminderInput.value, 10);
+  if (!Number.isFinite(val) || val < 1) return;
+  if (!state.draftDefaultReminders.includes(val)) {
+    state.draftDefaultReminders = [...state.draftDefaultReminders, val].sort((a, b) => a - b);
+    refreshDefaultReminderChips();
+  }
+  dom.customDefaultReminderInput.value = '';
+});
 
 dom.settingsForm.addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -650,13 +885,16 @@ dom.settingsForm.addEventListener('submit', async (e) => {
     notifEnabled = perm === 'granted';
   }
   const nextProfile = {
+    theme: state.draftTheme,
+    brandColor: state.draftBrandColor,
     startView: dom.setStartView.value,
     weekStart: Number(dom.setWeekStart.value),
     timeFormat: dom.setTimeFormat.value,
     yearFormat: dom.setYearFormat.value,
     showHolidays: dom.setShowHolidays.checked,
     showLunar: dom.setShowLunar.checked,
-    notificationsEnabled: notifEnabled
+    notificationsEnabled: notifEnabled,
+    defaultReminders: state.draftDefaultReminders
   };
   state.profile = { ...state.profile, ...nextProfile };
   await updateUserProfile(state.user.uid, nextProfile);
@@ -666,34 +904,44 @@ dom.settingsForm.addEventListener('submit', async (e) => {
 
 dom.typeButtons.forEach((btn) => btn.addEventListener('click', () => setActiveType(btn.dataset.type)));
 dom.itemAllDay.addEventListener('change', toggleTimeInputs);
-dom.quickAddBtn.addEventListener('click', () => openItemModal(null));
-dom.panelAddBtn.addEventListener('click', () => openItemModal(null));
+dom.quickAddBtn.addEventListener('click', () => openItemModal(null, 'event'));
+dom.panelAddBtn.addEventListener('click', () => openItemModal(null, 'event'));
+dom.addCountdownQuickBtn.addEventListener('click', () => openItemModal(null, 'countdown'));
 dom.closeModalBtn.addEventListener('click', () => dom.itemModal.classList.add('hidden'));
 dom.cancelModalBtn.addEventListener('click', () => dom.itemModal.classList.add('hidden'));
+dom.addCategoryBtn.addEventListener('click', promptCreateCategory);
 
-dom.addCategoryBtn.addEventListener('click', async () => {
-  const name = prompt('ชื่อหมวดหมู่ใหม่');
-  if (!name || !name.trim()) return;
-  const color = prompt('โค้ดสี HEX (เช่น #F77831)', '#F77831') || '#F77831';
-  const validHex = /^#[0-9A-Fa-f]{6}$/.test(color.trim()) ? color.trim() : '#F77831';
-  await createCategory(state.user.uid, name, validHex);
+dom.addCustomItemReminderBtn.addEventListener('click', () => {
+  const val = parseInt(dom.customItemReminderInput.value, 10);
+  if (!Number.isFinite(val) || val < 1) return;
+  if (!state.draftItemReminders.includes(val)) {
+    state.draftItemReminders = [...state.draftItemReminders, val].sort((a, b) => a - b);
+    refreshItemReminderChips();
+  }
+  dom.customItemReminderInput.value = '';
 });
 
 dom.itemForm.addEventListener('submit', async (e) => {
   e.preventDefault();
+  const isEvent = state.selectedType === 'event';
+  const isNote = state.selectedType === 'note';
+  const isCountdown = state.selectedType === 'countdown';
+  const allDay = isNote ? true : dom.itemAllDay.checked;
+
   const payload = {
     type: state.selectedType,
     title: dom.itemTitle.value.trim(),
-    allDay: dom.itemAllDay.checked,
-    recurrence: dom.itemRecurrence.value || 'none',
+    allDay,
+    recurrence: isNote || isCountdown ? 'none' : (dom.itemRecurrence.value || 'none'),
     startDate: dom.itemStartDate.value,
-    startTime: dom.itemAllDay.checked ? '' : dom.itemStartTime.value,
-    endDate: dom.itemEndDate.value || dom.itemStartDate.value,
-    endTime: dom.itemAllDay.checked ? '' : dom.itemEndTime.value,
+    startTime: allDay ? '' : dom.itemStartTime.value,
+    endDate: isEvent ? (dom.itemEndDate.value || dom.itemStartDate.value) : dom.itemStartDate.value,
+    endTime: isEvent && !allDay ? dom.itemEndTime.value : '',
     categoryId: dom.itemCategory.value || '',
-    priority: dom.itemPriority.value,
-    location: dom.itemLocation.value.trim(),
+    priority: isNote ? 'normal' : dom.itemPriority.value,
+    location: isEvent ? dom.itemLocation.value.trim() : '',
     link: sanitizeUrl(dom.itemLink.value),
+    reminders: isNote ? [] : state.draftItemReminders,
     details: dom.itemDetails.value.trim(),
     updatedAt: Date.now()
   };
@@ -717,7 +965,7 @@ dom.habitForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   const payload = {
     name: dom.habitName.value.trim(),
-    color: dom.habitColor.value || '#FF6411'
+    color: dom.habitColor.value || state.profile.brandColor || '#FF6411'
   };
   if (!dom.habitId.value) {
     payload.logs = {};
@@ -742,7 +990,7 @@ dom.timetableForm.addEventListener('submit', async (e) => {
     startTime: dom.slotStartTime.value,
     endTime: dom.slotEndTime.value,
     room: dom.slotRoom.value.trim(),
-    color: dom.slotColor.value || '#FF6411'
+    color: dom.slotColor.value || state.profile.brandColor || '#FF6411'
   };
   await saveTimetableSlot(state.user.uid, dom.slotId.value || null, payload);
   dom.timetableModal.classList.add('hidden');
@@ -802,9 +1050,8 @@ watchAuth(async (user) => {
   state.user = user;
   state.profile = await getUserProfile(user.uid);
   applyTheme(state.profile.theme || 'light');
+  applyBrandColor(state.profile.brandColor || '#FF6411');
   state.view = state.profile.startView || 'month';
-
-  await ensureDefaultCategories(user.uid);
 
   state.unsubs.push(
     subscribeCategories(user.uid, (cats) => {
