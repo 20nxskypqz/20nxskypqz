@@ -1,24 +1,89 @@
+:root {
+  --brand-rgb: 255 100 17;
+  --brand-soft-rgb: 247 120 49;
+}
+
 * {
   font-family: 'Sarabun', sans-serif;
 }
 
+.material-symbols-outlined {
+  font-family: 'Material Symbols Outlined';
+  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+  line-height: 1;
+  user-select: none;
+}
+
+.app-safe-top {
+  padding-top: calc(env(safe-area-inset-top, 0px) + 2.5rem);
+}
+
+@media (min-width: 640px) {
+  .app-safe-top {
+    padding-top: calc(env(safe-area-inset-top, 0px) + 3rem);
+  }
+}
+
+.bg-dots {
+  background-color: #FAFAFA;
+  background-image: radial-gradient(#D4D4D4 1.25px, transparent 1.25px);
+  background-size: 20px 20px;
+}
+
+.dark .bg-dots {
+  background-color: #0D0D0D;
+  background-image: radial-gradient(#262626 1.25px, transparent 1.25px);
+}
+
+.neo-card {
+  box-shadow: 5px 5px 0px #111111;
+}
+
+.dark .neo-card {
+  box-shadow: 5px 5px 0px rgb(var(--brand-rgb));
+}
+
+.neo-btn {
+  box-shadow: 3px 3px 0px #111111;
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
+}
+
+.dark .neo-btn {
+  box-shadow: 3px 3px 0px #000000;
+}
+
+.neo-btn:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0px #111111;
+}
+
 .calendar-cell {
-  min-height: 76px;
+  min-height: 84px;
 }
 
 @media (min-width: 640px) {
   .calendar-cell {
-    min-height: 98px;
+    min-height: 108px;
   }
 }
 
+.thai-text {
+  line-height: 1.6;
+}
+
 .type-btn-active {
-  background-color: #FF6411;
+  background-color: rgb(var(--brand-rgb));
   color: #FFFFFF;
-  border-color: #FF6411;
+  border-color: rgb(var(--brand-rgb));
 }
 
 .dark .type-btn-active {
-  background-color: #F77831;
-  border-color: #F77831;
+  background-color: rgb(var(--brand-soft-rgb));
+  border-color: rgb(var(--brand-soft-rgb));
+}
+
+.reminder-chip-active {
+  background-color: rgb(var(--brand-rgb));
+  color: #FFFFFF;
+  border-color: rgb(var(--brand-rgb));
 }
