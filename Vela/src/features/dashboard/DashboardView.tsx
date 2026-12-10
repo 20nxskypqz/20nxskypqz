@@ -1,0 +1,276 @@
+import { GlassButton, GlassCard } from '@/components/liquid-glass';
+import {
+  ITEM_TYPE_META,
+  getCountdownBreakdown,
+  getItemsForDate
+} from '@/lib/calendar-utils';
+import {
+  DAY_NAMES_FULL,
+  THAI_MONTHS,
+  formatDateKey,
+  formatTimeDisplay,
+  formatYear,
+  parseDateKey,
+  shiftDateKey
+} from '@/lib/thai-calendar';
+import type {
+  Category,
+  Habit,
+  ItemType,
+  TimetableSlot,
+  TodoItem,
+  UserProfile,
+  VelaItem
+} from '@/types/vela';
+
+interface DashboardViewProps {
+  profile: UserProfile;
+  items: VelaItem[];
+  categories: Category[];
+  habits: Habit[];
+  timetable: TimetableSlot[];
+  todoItems: TodoItem[];
+  onOpenItem: (item: VelaItem) => void;
+  onQuickAdd: (dateKey: string, presetType?: ItemType) => void;
+}
+
+export function DashboardView({
+  profile,
+  items,
+  categories,
+  habits,
+  timetable,
+  todoItems,
+  onOpenItem,
+  onQuickAdd
+}: DashboardViewProps) {
+  const today = new Date();
+  const todayKey = formatDateKey(today);
+  const todayItems = getItemsForDate(items, todayKey);
+  const pendingTasks =
+    items.filter((i) => i.type === 'task' && !i.completed).length +
+    todoItems.filter((t) => !t.completed).length;
+  const countdowns = items.filter((i) => i.type === 'countdown');
+  const todayClasses = timetable.filter((s) => Number(s.dayOfWeek) === today.getDay());
+  const todayHabits = habits.filter(
+    (h) => !Array.isArray(h.targetDays) || h.targetDays.length === 0 || h.targetDays.includes(today.getDay())
+  );
+  const habitsDoneToday = todayHabits.filter((h) => h.logs && h.logs[todayKey]).length;
+
+  const weekItems: Array<{ dateKey: string; item: VelaItem }> = [];
+  for (let i = 0; i < 7; i++) {
+    const k = shiftDateKey(todayKey, i);
+    for (const item of getItemsForDate(items, k)) {
+      weekItems.push({ dateKey: k, item });
+    }
+  }
+
+  const getCategoryColor = (id: string) =>
+    categories.find((c) => c.id === id)?.color || profile.brandColor || '#FF6411';
+
+  const stats = [
+    { label: 'รายการวันนี้', value: String(todayItems.length), icon: 'today' },
+    { label: 'สัปดาห์นี้ (7 วัน)', value: String(weekItems.length), icon: 'date_range' },
+    { label: 'งานค้างทั้งหมด', value: String(pendingTasks), icon: 'check_box' },
+    { label: 'พฤติกรรมวันนี้', value: `${habitsDoneToday}/${todayHabits.length}`, icon: 'local_fire_department' }
+  ];
+
+  return (
+    <div className="space-y-5">
+      <div>
+        <h2 className="text-xl sm:text-2xl font-bold thai-text">
+          ภาพรวมวันนี้ • {DAY_NAMES_FULL[today.getDay()]}ที่ {today.getDate()}{' '}
+          {THAI_MONTHS[today.getMonth()]} {formatYear(today.getFullYear(), profile.yearFormat)}
+        </h2>
+      </div>
+
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {stats.map((st) => (
+          <GlassCard key={st.label} className="p-4 flex items-center justify-between">
+            <div>
+              <div className="text-xs text-neutral-500 dark:text-neutral-400">{st.label}</div>
+              <div className="text-2xl font-bold mt-0.5">{st.value}</div>
+            </div>
+            <span className="material-symbols-outlined text-2xl text-brand">{st.icon}</span>
+          </GlassCard>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="p-4 rounded-2xl border border-neutral-200/80 dark:border-white/10 bg-white/60 dark:bg-neutral-900/50">
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="font-bold text-base">กิจกรรมและงานวันนี้</h3>
+            <GlassButton size="sm" onClick={() => onQuickAdd(todayKey, 'event')}>
+              + เพิ่มรายการ
+            </GlassButton>
+          </div>
+          {todayItems.length === 0 ? (
+            <p className="text-sm text-neutral-400 py-5 text-center">วันนี้ยังไม่มีรายการ</p>
+          ) : (
+            <div className="space-y-2">
+              {todayItems.map((item) => {
+                const meta = ITEM_TYPE_META[item.type] || ITEM_TYPE_META.event;
+                return (
+                  <div
+                    key={item.id}
+                    onClick={() => onOpenItem(item)}
+                    className="p-2.5 rounded-xl border border-neutral-200/80 dark:border-white/10 hover:border-brand cursor-pointer flex items-center justify-between gap-2 transition"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className="w-6 h-6 rounded-md flex items-center justify-center text-white shrink-0"
+                        style={{ backgroundColor: getCategoryColor(item.categoryId) }}
+                      >
+                        <span className="material-symbols-outlined text-[14px]">{meta.icon}</span>
+                      </span>
+                      <span
+                        className={`text-sm thai-truncate min-w-0 flex-1 ${
+                          item.completed ? 'line-through text-neutral-400' : 'font-medium'
+                        }`}
+                      >
+                        {item.title}
+                      </span>
+                    </div>
+                    <span className="text-xs text-neutral-400 shrink-0">
+                      {!item.allDay && item.startTime
+                        ? formatTimeDisplay(item.startTime, profile.timeFormat)
+                        : 'ตลอดวัน'}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        <div className="p-4 rounded-2xl border border-neutral-200/80 dark:border-white/10 bg-white/60 dark:bg-neutral-900/50">
+          <h3 className="font-bold text-base mb-3">ตารางเรียนวันนี้</h3>
+          {todayClasses.length === 0 ? (
+            <p className="text-sm text-neutral-400 py-5 text-center">ไม่มีคาบเรียนในวันนี้</p>
+          ) : (
+            <div className="space-y-2">
+              {todayClasses.map((slot) => {
+                const isSpecial = slot.slotType === 'lunch' || slot.slotType === 'free';
+                return (
+                  <div
+                    key={slot.id}
+                    className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 ${
+                      isSpecial
+                        ? 'border-dashed border-neutral-300 dark:border-neutral-700 bg-neutral-50/70 dark:bg-neutral-900/50'
+                        : 'border-neutral-200/80 dark:border-white/10'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span
+                        className="w-1.5 h-8 rounded-full shrink-0"
+                        style={{
+                          backgroundColor:
+                            slot.slotType === 'free' ? '#A3A3A3' : slot.color || profile.brandColor
+                        }}
+                      />
+                      <div className="min-w-0">
+                        <div className="text-sm font-semibold thai-truncate">{slot.subject}</div>
+                        {slot.room && (
+                          <div className="text-xs text-neutral-500 thai-truncate">{slot.room}</div>
+                        )}
+                      </div>
+                    </div>
+                    <span className="text-xs font-medium text-neutral-500 shrink-0">
+                      {formatTimeDisplay(slot.startTime, profile.timeFormat)} -{' '}
+                      {formatTimeDisplay(slot.endTime, profile.timeFormat)}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        <div className="p-4 rounded-2xl border border-neutral-200/80 dark:border-white/10 bg-white/60 dark:bg-neutral-900/50">
+          <h3 className="font-bold text-base mb-3">แผนในอีก 7 วันข้างหน้า</h3>
+          {weekItems.length === 0 ? (
+            <p className="text-sm text-neutral-400 py-5 text-center">สัปดาห์นี้ยังว่างอยู่</p>
+          ) : (
+            <div className="space-y-2 max-h-64 overflow-y-auto">
+              {weekItems.slice(0, 12).map(({ dateKey, item }, idx) => {
+                const d = parseDateKey(dateKey);
+                const meta = ITEM_TYPE_META[item.type] || ITEM_TYPE_META.event;
+                return (
+                  <div
+                    key={`${item.id}_${dateKey}_${idx}`}
+                    onClick={() => onOpenItem(item)}
+                    className="p-2 rounded-xl border border-neutral-200/80 dark:border-white/10 hover:border-brand cursor-pointer flex items-center justify-between gap-2 transition"
+                  >
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="material-symbols-outlined text-[15px] text-brand shrink-0">
+                        {meta.icon}
+                      </span>
+                      <span className="text-sm thai-truncate min-w-0 flex-1">{item.title}</span>
+                    </div>
+                    <span className="text-xs text-neutral-500 shrink-0">
+                      {d.getDate()} {THAI_MONTHS[d.getMonth()]}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        <div className="p-4 rounded-2xl border border-neutral-200/80 dark:border-white/10 bg-white/60 dark:bg-neutral-900/50">
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="font-bold text-base">นับถอยหลังวันสำคัญ</h3>
+            <GlassButton size="sm" onClick={() => onQuickAdd(todayKey, 'countdown')}>
+              + เพิ่มนับถอยหลัง
+            </GlassButton>
+          </div>
+          {countdowns.length === 0 ? (
+            <p className="text-sm text-neutral-400 py-5 text-center">ยังไม่มีรายการนับถอยหลัง</p>
+          ) : (
+            <div className="space-y-3">
+              {countdowns.map((cd) => {
+                const bd = getCountdownBreakdown(cd);
+                const units = [
+                  { val: bd.years, label: 'ปี' },
+                  { val: bd.months, label: 'เดือน' },
+                  { val: bd.days, label: 'วัน' },
+                  { val: bd.hours, label: 'ชั่วโมง' }
+                ];
+                return (
+                  <div
+                    key={cd.id}
+                    onClick={() => onOpenItem(cd)}
+                    className="p-3 rounded-xl border border-neutral-200/80 dark:border-white/10 hover:border-brand cursor-pointer transition"
+                  >
+                    <div className="flex items-center justify-between gap-2 mb-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="material-symbols-outlined text-[18px] text-brand shrink-0">
+                          hourglass_top
+                        </span>
+                        <span className="text-sm font-bold thai-truncate">{cd.title}</span>
+                      </div>
+                      <span className="text-[11px] text-neutral-400 shrink-0">
+                        {bd.isPast ? 'ผ่านมาแล้ว' : 'เหลือเวลา'}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-4 gap-1.5 text-center">
+                      {units.map((u) => (
+                        <div
+                          key={u.label}
+                          className="py-1.5 px-1 rounded-lg bg-neutral-100/80 dark:bg-white/5 border border-neutral-200/70 dark:border-white/10"
+                        >
+                          <div className="text-base font-bold text-brand leading-tight">{u.val}</div>
+                          <div className="text-[10px] text-neutral-500">{u.label}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
