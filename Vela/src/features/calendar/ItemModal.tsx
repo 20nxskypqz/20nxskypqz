@@ -1,8 +1,17 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { GlassButton, GlassTabs } from '@/components/liquid-glass';
+import { GlassButton, GlassSlideToConfirm, GlassTabs } from '@/components/liquid-glass';
 import { Checkbox } from '@/components/liquid-glass/controls/Checkbox';
 import { GlassDateReel } from '@/components/liquid-glass/glass-date-reel';
+import {
+  GlassDialog,
+  GlassDialogClose,
+  GlassDialogContent,
+  GlassDialogFooter,
+  GlassDialogTitle
+} from '@/components/liquid-glass/glass-dialog';
+import { GlassInput } from '@/components/liquid-glass/glass-input';
 import { GlassSelect } from '@/components/liquid-glass/glass-select';
+import { toast } from '@/components/liquid-glass/glass-toast';
 import { REMINDER_PRESETS } from '@/lib/config';
 import { ITEM_TYPE_META, formatReminderLabel, sanitizeUrl } from '@/lib/calendar-utils';
 import type { Category, ItemType, PriorityType, RecurrenceType, VelaItem } from '@/types/vela';
@@ -19,7 +28,7 @@ interface ItemModalProps {
   onClose: () => void;
   onSave: (itemId: string | null, data: Partial<Omit<VelaItem, 'id'>>) => Promise<void>;
   onDelete: (itemId: string) => Promise<void>;
-  onCreateCategory: () => Promise<void>;
+  onCreateCategory: () => void;
 }
 
 const MODAL_TYPES: Array<Exclude<ItemType, 'task'>> = ['event', 'note', 'countdown'];
@@ -107,8 +116,6 @@ export function ItemModal({
     setCustomMin('');
   }, [open, existing, presetType, selectedDate, defaultReminders]);
 
-  if (!open) return null;
-
   const isEvent = type === 'event';
   const isNote = type === 'note';
   const isCountdown = type === 'countdown';
@@ -187,6 +194,7 @@ export function ItemModal({
       payload.createdAt = Date.now();
     }
     await onSave(existing ? existing.id : null, payload);
+    toast.success(existing ? 'อัปเดตรายการแล้ว' : 'เพิ่มรายการแล้ว');
     onClose();
   };
 
@@ -207,240 +215,241 @@ export function ItemModal({
     reelMode === 'datetime' ? `${endDate || startDate}T${endTime || '10:00'}` : endDate || startDate;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/45 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
-      <div className="w-full max-w-lg rounded-3xl bg-white/90 dark:bg-neutral-900/90 backdrop-blur-2xl border border-white/70 dark:border-white/15 p-5 my-auto shadow-2xl">
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="text-lg font-bold">{existing ? 'แก้ไขรายการ' : 'เพิ่มรายการ'}</h3>
-          <GlassButton size="sm" className="w-8 !px-0" aria-label="ปิด" onClick={onClose}>
-            <span className="material-symbols-outlined text-[18px]">close</span>
-          </GlassButton>
-        </div>
+    <GlassDialog open={open} onOpenChange={(next) => !next && onClose()}>
+      <GlassDialogContent className="w-[min(34rem,calc(100%-1.5rem))] max-h-[90vh]">
+        <GlassDialogTitle>{existing ? 'แก้ไขรายการ' : 'เพิ่มรายการ'}</GlassDialogTitle>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="flex justify-center">
-            <GlassTabs
-              aria-label="ประเภทรายการ"
-              value={type}
-              onValueChange={(v) => {
-                if (v === 'event' || v === 'note' || v === 'countdown') setType(v);
-              }}
-              options={MODAL_TYPES.map((t) => ({
-                value: t,
-                label: ITEM_TYPE_META[t].label,
-                icon: (
-                  <span className="material-symbols-outlined text-[16px]">
-                    {ITEM_TYPE_META[t].icon}
-                  </span>
-                )
-              }))}
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs text-neutral-500 mb-1">{titleLabel}</label>
-            <input
-              type="text"
-              required
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              className="w-full px-3.5 py-2 rounded-xl border border-neutral-300 dark:border-white/15 bg-white/70 dark:bg-white/5 text-sm focus:outline-none focus:border-brand"
-            />
-          </div>
-
-          {!isNote && (
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <Checkbox
-                label="ตลอดวัน"
-                size="sm"
-                color={brandColor}
-                checked={allDay}
-                onChange={setAllDay}
+        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col gap-4">
+          <div className="min-h-0 flex-1 overflow-y-auto pr-1 space-y-4">
+            <div className="flex justify-center">
+              <GlassTabs
+                aria-label="ประเภทรายการ"
+                value={type}
+                onValueChange={(v) => {
+                  if (v === 'event' || v === 'note' || v === 'countdown') setType(v);
+                }}
+                options={MODAL_TYPES.map((t) => ({
+                  value: t,
+                  label: ITEM_TYPE_META[t].label,
+                  icon: (
+                    <span className="material-symbols-outlined text-[16px]">
+                      {ITEM_TYPE_META[t].icon}
+                    </span>
+                  )
+                }))}
               />
-              {!isCountdown && (
-                <GlassSelect
-                  label="เกิดซ้ำ"
-                  className="w-40"
-                  value={recurrence}
-                  onValueChange={(v) => v && setRecurrence(v as RecurrenceType)}
-                  options={RECURRENCE_OPTIONS}
-                />
-              )}
-            </div>
-          )}
-
-          <div className="space-y-3">
-            <div className="p-3 rounded-2xl border border-neutral-200/80 dark:border-white/10 bg-white/60 dark:bg-white/5">
-              <label className="block text-xs font-semibold text-neutral-500 mb-2">
-                {startLabel}
-              </label>
-              <div className="flex justify-center overflow-x-auto">
-                <GlassDateReel
-                  key={`start_${reelMode}_${existing?.id || 'new'}`}
-                  aria-label={startLabel}
-                  mode={reelMode}
-                  hourCycle={hourCycle}
-                  minuteStep={5}
-                  value={startReelVal}
-                  onValueChange={handleStartReelChange}
-                />
-              </div>
             </div>
 
-            {isEvent && (
-              <div className="p-3 rounded-2xl border border-neutral-200/80 dark:border-white/10 bg-white/60 dark:bg-white/5">
-                <label className="block text-xs font-semibold text-neutral-500 mb-2">สิ้นสุด</label>
-                <div className="flex justify-center overflow-x-auto">
-                  <GlassDateReel
-                    key={`end_${reelMode}_${existing?.id || 'new'}`}
-                    aria-label="สิ้นสุด"
-                    mode={reelMode}
-                    hourCycle={hourCycle}
-                    minuteStep={5}
-                    value={endReelVal}
-                    onValueChange={handleEndReelChange}
-                  />
-                </div>
-              </div>
-            )}
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="flex items-end gap-2">
-              <GlassSelect
-                label="หมวดหมู่"
-                className="flex-1 w-full"
-                value={categoryId || '__none__'}
-                onValueChange={(v) => setCategoryId(!v || v === '__none__' ? '' : v)}
-                options={categoryOptions}
+            <div>
+              <label className="block text-xs text-neutral-500 mb-1.5">{titleLabel}</label>
+              <GlassInput
+                type="text"
+                required
+                value={title}
+                onValueChange={setTitle}
+                placeholder={titleLabel}
+                clearLabel="ล้างข้อความ"
+                className="w-full"
               />
-              <GlassButton
-                type="button"
-                size="lg"
-                className="w-12 !px-0 shrink-0"
-                aria-label="เพิ่มหมวดหมู่"
-                onClick={onCreateCategory}
-              >
-                <span className="material-symbols-outlined text-[20px]">add</span>
-              </GlassButton>
             </div>
 
             {!isNote && (
-              <GlassSelect
-                label="ความสำคัญ"
-                className="w-full"
-                value={priority}
-                onValueChange={(v) => v && setPriority(v as PriorityType)}
-                options={PRIORITY_OPTIONS}
-              />
-            )}
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {isEvent && (
-              <div>
-                <label className="block text-xs text-neutral-500 mb-1">สถานที่</label>
-                <input
-                  type="text"
-                  value={location}
-                  onChange={(e) => setLocation(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-neutral-300 dark:border-white/15 bg-white/70 dark:bg-white/5 text-sm focus:outline-none focus:border-brand"
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <Checkbox
+                  label="ตลอดวัน"
+                  size="sm"
+                  color={brandColor}
+                  checked={allDay}
+                  onChange={setAllDay}
                 />
+                {!isCountdown && (
+                  <GlassSelect
+                    label="เกิดซ้ำ"
+                    className="w-40"
+                    value={recurrence}
+                    onValueChange={(v) => v && setRecurrence(v as RecurrenceType)}
+                    options={RECURRENCE_OPTIONS}
+                  />
+                )}
               </div>
             )}
-            <div className={isEvent ? '' : 'sm:col-span-2'}>
-              <label className="block text-xs text-neutral-500 mb-1">ลิงก์แนบ (https://...)</label>
-              <input
-                type="url"
-                value={link}
-                onChange={(e) => setLink(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-neutral-300 dark:border-white/15 bg-white/70 dark:bg-white/5 text-sm focus:outline-none focus:border-brand"
-              />
-            </div>
-          </div>
 
-          {!isNote && (
+            <div className="space-y-3">
+              <div className="p-3 rounded-2xl border border-neutral-200/80 dark:border-white/10 bg-white/40 dark:bg-white/5">
+                <label className="block text-xs font-semibold text-neutral-500 mb-2">
+                  {startLabel}
+                </label>
+                <div className="flex justify-center overflow-x-auto">
+                  <GlassDateReel
+                    key={`start_${reelMode}_${existing?.id || 'new'}`}
+                    aria-label={startLabel}
+                    mode={reelMode}
+                    hourCycle={hourCycle}
+                    minuteStep={5}
+                    value={startReelVal}
+                    onValueChange={handleStartReelChange}
+                  />
+                </div>
+              </div>
+
+              {isEvent && (
+                <div className="p-3 rounded-2xl border border-neutral-200/80 dark:border-white/10 bg-white/40 dark:bg-white/5">
+                  <label className="block text-xs font-semibold text-neutral-500 mb-2">สิ้นสุด</label>
+                  <div className="flex justify-center overflow-x-auto">
+                    <GlassDateReel
+                      key={`end_${reelMode}_${existing?.id || 'new'}`}
+                      aria-label="สิ้นสุด"
+                      mode={reelMode}
+                      hourCycle={hourCycle}
+                      minuteStep={5}
+                      value={endReelVal}
+                      onValueChange={handleEndReelChange}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="flex items-end gap-2">
+                <GlassSelect
+                  label="หมวดหมู่"
+                  className="flex-1 w-full"
+                  value={categoryId || '__none__'}
+                  onValueChange={(v) => setCategoryId(!v || v === '__none__' ? '' : v)}
+                  options={categoryOptions}
+                />
+                <GlassButton
+                  type="button"
+                  size="lg"
+                  className="w-12 !px-0 shrink-0"
+                  aria-label="เพิ่มหมวดหมู่"
+                  onClick={onCreateCategory}
+                >
+                  <span className="material-symbols-outlined text-[20px]">add</span>
+                </GlassButton>
+              </div>
+
+              {!isNote && (
+                <GlassSelect
+                  label="ความสำคัญ"
+                  className="w-full"
+                  value={priority}
+                  onValueChange={(v) => v && setPriority(v as PriorityType)}
+                  options={PRIORITY_OPTIONS}
+                />
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {isEvent && (
+                <div>
+                  <label className="block text-xs text-neutral-500 mb-1.5">สถานที่</label>
+                  <GlassInput
+                    type="text"
+                    value={location}
+                    onValueChange={setLocation}
+                    placeholder="ระบุสถานที่"
+                    clearLabel="ล้างสถานที่"
+                    className="w-full"
+                    start={<span className="material-symbols-outlined text-[18px]">location_on</span>}
+                  />
+                </div>
+              )}
+              <div className={isEvent ? '' : 'sm:col-span-2'}>
+                <label className="block text-xs text-neutral-500 mb-1.5">ลิงก์แนบ (https://...)</label>
+                <GlassInput
+                  type="url"
+                  value={link}
+                  onValueChange={setLink}
+                  placeholder="https://..."
+                  clearLabel="ล้างลิงก์"
+                  className="w-full"
+                  start={<span className="material-symbols-outlined text-[18px]">link</span>}
+                />
+              </div>
+            </div>
+
+            {!isNote && (
+              <div>
+                <label className="block text-xs text-neutral-500 mb-1.5">
+                  แจ้งเตือนล่วงหน้า (เลือกได้หลายเวลา)
+                </label>
+                <div className="flex flex-wrap gap-1.5 mb-2">
+                  {allReminderOptions.map((min) => {
+                    const active = reminders.includes(min);
+                    return (
+                      <GlassButton
+                        key={min}
+                        type="button"
+                        size="sm"
+                        material={active ? 'tinted' : 'clear'}
+                        className={active ? 'bg-brand text-white' : ''}
+                        onClick={() => toggleReminder(min)}
+                      >
+                        {formatReminderLabel(min)}
+                      </GlassButton>
+                    );
+                  })}
+                </div>
+                <div className="flex items-center gap-2">
+                  <GlassInput
+                    type="number"
+                    size="sm"
+                    min={1}
+                    max={43200}
+                    clearable={false}
+                    value={customMin}
+                    onValueChange={setCustomMin}
+                    placeholder="กำหนดเอง (นาที)"
+                    className="w-40"
+                  />
+                  <GlassButton type="button" size="sm" onClick={addCustomReminder}>
+                    + เพิ่มเวลา
+                  </GlassButton>
+                </div>
+              </div>
+            )}
+
             <div>
               <label className="block text-xs text-neutral-500 mb-1.5">
-                แจ้งเตือนล่วงหน้า (เลือกได้หลายเวลา)
+                {isNote ? 'เนื้อหาโน้ต' : 'รายละเอียดเพิ่มเติม'}
               </label>
-              <div className="flex flex-wrap gap-1.5 mb-2">
-                {allReminderOptions.map((min) => {
-                  const active = reminders.includes(min);
-                  return (
-                    <button
-                      key={min}
-                      type="button"
-                      onClick={() => toggleReminder(min)}
-                      className={`px-2.5 py-1 rounded-lg text-xs border transition ${
-                        active
-                          ? 'bg-brand text-white border-brand font-semibold'
-                          : 'border-neutral-300 dark:border-white/15 hover:border-brand'
-                      }`}
-                    >
-                      {formatReminderLabel(min)}
-                    </button>
-                  );
-                })}
-              </div>
-              <div className="flex items-center gap-2">
-                <input
-                  type="number"
-                  min={1}
-                  max={43200}
-                  value={customMin}
-                  onChange={(e) => setCustomMin(e.target.value)}
-                  placeholder="กำหนดเอง (นาที)"
-                  className="w-36 px-2.5 py-1 rounded-xl border border-neutral-300 dark:border-white/15 bg-white/70 dark:bg-white/5 text-xs"
-                />
-                <button
-                  type="button"
-                  onClick={addCustomReminder}
-                  className="px-3 py-1 rounded-full border border-neutral-300 dark:border-white/15 text-xs hover:border-brand"
+              <textarea
+                rows={isNote ? 5 : 3}
+                value={details}
+                onChange={(e) => setDetails(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-2xl border border-neutral-300/80 dark:border-white/15 bg-white/60 dark:bg-white/5 text-sm focus:outline-none focus:border-brand"
+              />
+            </div>
+
+            {existing && (
+              <div className="pt-2 border-t border-neutral-200/70 dark:border-white/10">
+                <GlassSlideToConfirm
+                  size="sm"
+                  fillClassName="bg-red-500 text-white"
+                  pendingLabel="กำลังลบ..."
+                  successLabel="ลบเรียบร้อย"
+                  onConfirm={async () => {
+                    await onDelete(existing.id);
+                    toast.success('ลบรายการแล้ว');
+                    onClose();
+                  }}
                 >
-                  + เพิ่มเวลา
-                </button>
+                  เลื่อนเพื่อลบรายการนี้
+                </GlassSlideToConfirm>
               </div>
-            </div>
-          )}
-
-          <div>
-            <label className="block text-xs text-neutral-500 mb-1">
-              {isNote ? 'เนื้อหาโน้ต' : 'รายละเอียดเพิ่มเติม'}
-            </label>
-            <textarea
-              rows={isNote ? 6 : 3}
-              value={details}
-              onChange={(e) => setDetails(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl border border-neutral-300 dark:border-white/15 bg-white/70 dark:bg-white/5 text-sm focus:outline-none focus:border-brand"
-            />
-          </div>
-
-          <div className="flex items-center justify-between pt-2">
-            {existing ? (
-              <button
-                type="button"
-                onClick={async () => {
-                  await onDelete(existing.id);
-                  onClose();
-                }}
-                className="px-4 h-10 rounded-full text-sm text-brand border border-brand/40 hover:bg-brand hover:text-white transition"
-              >
-                ลบรายการ
-              </button>
-            ) : (
-              <span />
             )}
-            <div className="flex gap-2">
-              <GlassButton type="button" onClick={onClose}>
-                ยกเลิก
-              </GlassButton>
-              <GlassButton type="submit" material="tinted" className="bg-brand text-white">
-                บันทึก
-              </GlassButton>
-            </div>
           </div>
+
+          <GlassDialogFooter>
+            <GlassDialogClose>ยกเลิก</GlassDialogClose>
+            <GlassButton type="submit" size="lg" material="tinted" className="bg-brand text-white">
+              บันทึก
+            </GlassButton>
+          </GlassDialogFooter>
         </form>
-      </div>
-    </div>
+      </GlassDialogContent>
+    </GlassDialog>
   );
 }
