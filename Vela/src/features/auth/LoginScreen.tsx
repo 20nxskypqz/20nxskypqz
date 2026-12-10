@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { GlassButton } from '@/components/liquid-glass';
+import { GlassButton, GlassTabs } from '@/components/liquid-glass';
 import { APP_VERSION } from '@/lib/config';
 import { loginWithEmail, loginWithGoogle, registerWithEmail } from '@/lib/firebase';
 
@@ -96,31 +96,21 @@ export function LoginScreen() {
             <div className="flex-1 border-t border-neutral-300/70 dark:border-neutral-700/70" />
           </div>
 
-          <div className="grid grid-cols-2 p-1 rounded-full bg-neutral-200/70 dark:bg-white/10 mb-5">
-            <button
-              type="button"
-              onClick={() => {
-                setMode('login');
-                setError('');
+          <div className="flex justify-center mb-5">
+            <GlassTabs
+              aria-label="รูปแบบการเข้าสู่ระบบ"
+              value={mode}
+              onValueChange={(v) => {
+                if (v === 'login' || v === 'register') {
+                  setMode(v);
+                  setError('');
+                }
               }}
-              className={`py-1.5 rounded-full text-sm font-semibold transition ${
-                mode === 'login' ? 'bg-brand text-white shadow-sm' : 'text-neutral-600 dark:text-neutral-300'
-              }`}
-            >
-              เข้าสู่ระบบ
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMode('register');
-                setError('');
-              }}
-              className={`py-1.5 rounded-full text-sm font-semibold transition ${
-                mode === 'register' ? 'bg-brand text-white shadow-sm' : 'text-neutral-600 dark:text-neutral-300'
-              }`}
-            >
-              สร้างบัญชีใหม่
-            </button>
+              options={[
+                { value: 'login', label: 'เข้าสู่ระบบ' },
+                { value: 'register', label: 'สร้างบัญชีใหม่' }
+              ]}
+            />
           </div>
 
           <form onSubmit={handleEmailSubmit} className="space-y-4">
