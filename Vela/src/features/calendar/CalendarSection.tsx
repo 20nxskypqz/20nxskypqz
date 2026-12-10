@@ -1,9 +1,12 @@
 import {
+  GlassBadge,
   GlassButton,
   GlassButtonGroup,
-  GlassButtonGroupItem
+  GlassButtonGroupItem,
+  GlassCard
 } from '@/components/liquid-glass';
 import { Checkbox } from '@/components/liquid-glass/controls/Checkbox';
+import { GlassSearch, type GlassSearchLayer } from '@/components/liquid-glass/glass-search';
 import { GlassSelect } from '@/components/liquid-glass/glass-select';
 import {
   ITEM_TYPE_META,
@@ -117,6 +120,47 @@ export function CalendarSection({
     { value: 'all', label: 'ทุกหมวดหมู่' },
     { value: 'none', label: 'ไม่มีหมวดหมู่' },
     ...categories.map((cat) => ({ value: cat.id, label: cat.name }))
+  ];
+
+  const searchLayers: GlassSearchLayer[] = [
+    {
+      value: 'event',
+      label: 'กิจกรรม',
+      icon: <span className="material-symbols-outlined text-[18px]">event</span>,
+      items: items
+        .filter((i) => i.type === 'event' || i.type === 'task')
+        .map((i) => ({
+          value: i.id,
+          label: i.title,
+          description: i.startDate,
+          keywords: [i.location || '', i.details || '']
+        }))
+    },
+    {
+      value: 'note',
+      label: 'โน้ต',
+      icon: <span className="material-symbols-outlined text-[18px]">sticky_note_2</span>,
+      items: items
+        .filter((i) => i.type === 'note')
+        .map((i) => ({
+          value: i.id,
+          label: i.title,
+          description: i.startDate,
+          keywords: [i.details || '']
+        }))
+    },
+    {
+      value: 'countdown',
+      label: 'นับถอยหลัง',
+      icon: <span className="material-symbols-outlined text-[18px]">hourglass_top</span>,
+      items: items
+        .filter((i) => i.type === 'countdown')
+        .map((i) => ({
+          value: i.id,
+          label: i.title,
+          description: i.startDate
+        }))
+    }
   ];
 
   const renderMonth = () => {
@@ -554,7 +598,7 @@ export function CalendarSection({
                     <div
                       key={item.id}
                       onClick={() => onOpenItem(item)}
-                      className="p-3 rounded-xl border border-neutral-200/80 dark:border-white/10 hover:border-brand transition flex items-center justify-between gap-3 cursor-pointer bg-white/70 dark:bg-neutral-900/60"
+                      className="relative p-3 rounded-xl border border-neutral-200/80 dark:border-white/10 hover:border-brand transition flex items-center justify-between gap-3 cursor-pointer bg-white/70 dark:bg-neutral-900/60"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <span
@@ -586,9 +630,9 @@ export function CalendarSection({
                         </div>
                       </div>
                       {item.priority === 'high' && (
-                        <span className="text-[10px] px-2 py-0.5 rounded bg-brand text-white shrink-0">
+                        <GlassBadge className="w-14 bg-brand text-white shrink-0" dotColor="#ffffff">
                           ด่วน
-                        </span>
+                        </GlassBadge>
                       )}
                     </div>
                   );
@@ -618,16 +662,19 @@ export function CalendarSection({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-          <div className="relative flex-1 sm:w-48">
-            <span className="material-symbols-outlined text-[18px] text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2">
-              search
-            </span>
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => onChangeSearch(e.target.value)}
+          <div className="flex-1 sm:flex-none">
+            <GlassSearch
+              label="ค้นหารายการ"
               placeholder="ค้นหารายการ..."
-              className="w-full h-12 pl-10 pr-3 rounded-full border border-neutral-200 dark:border-white/15 bg-white/75 dark:bg-neutral-900/70 text-sm focus:outline-none focus:border-brand"
+              empty="ไม่พบรายการที่ค้นหา"
+              layers={searchLayers}
+              limit={6}
+              className="w-full sm:w-64"
+              onQueryChange={onChangeSearch}
+              onAction={(hit) => {
+                const found = items.find((i) => i.id === hit.value);
+                if (found) onOpenItem(found);
+              }}
             />
           </div>
           <GlassSelect
@@ -653,15 +700,15 @@ export function CalendarSection({
       </section>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <section className="lg:col-span-8 p-3 sm:p-4 rounded-3xl border border-white/80 dark:border-white/10 bg-white/70 dark:bg-neutral-900/60 backdrop-blur-xl">
+        <GlassCard className="lg:col-span-8 p-3 sm:p-4 rounded-3xl">
           {view === 'month' && renderMonth()}
           {view === 'week' && renderWeek()}
           {view === 'day' && renderDay()}
           {view === 'year' && renderYear()}
           {view === 'agenda' && renderAgenda()}
-        </section>
+        </GlassCard>
 
-        <aside className="lg:col-span-4 p-4 rounded-3xl border border-white/80 dark:border-white/10 bg-white/70 dark:bg-neutral-900/60 backdrop-blur-xl flex flex-col gap-4 h-fit">
+        <GlassCard className="lg:col-span-4 p-4 rounded-3xl flex flex-col gap-4 h-fit">
           <div className="flex items-start justify-between gap-2 pb-3 border-b border-neutral-200/80 dark:border-white/10">
             <div>
               <h3 className="text-lg font-bold">
@@ -701,13 +748,9 @@ export function CalendarSection({
                 <h4 className="text-xs font-semibold uppercase tracking-wider text-neutral-400">
                   นับถอยหลังวันสำคัญ
                 </h4>
-                <button
-                  type="button"
-                  onClick={() => onQuickAdd(selectedDate, 'countdown')}
-                  className="text-xs text-brand font-semibold hover:underline"
-                >
+                <GlassButton size="sm" onClick={() => onQuickAdd(selectedDate, 'countdown')}>
                   + เพิ่ม
-                </button>
+                </GlassButton>
               </div>
               <div className="space-y-2">
                 {countdowns.map((cd) => {
@@ -757,7 +800,7 @@ export function CalendarSection({
                   return (
                     <div
                       key={item.id}
-                      className="p-3 rounded-xl border border-neutral-200/80 dark:border-white/10 hover:border-brand transition flex items-start gap-2.5"
+                      className="relative p-3 rounded-xl border border-neutral-200/80 dark:border-white/10 hover:border-brand transition flex items-start gap-2.5"
                     >
                       {item.type === 'task' ? (
                         <div className="pt-0.5 shrink-0">
@@ -788,9 +831,12 @@ export function CalendarSection({
                             {item.title}
                           </p>
                           {item.priority === 'high' && (
-                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-brand text-white shrink-0">
+                            <GlassBadge
+                              className="w-14 bg-brand text-white shrink-0"
+                              dotColor="#ffffff"
+                            >
                               ด่วน
-                            </span>
+                            </GlassBadge>
                           )}
                         </div>
                         <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
@@ -837,7 +883,7 @@ export function CalendarSection({
               </div>
             )}
           </div>
-        </aside>
+        </GlassCard>
       </div>
     </div>
   );
