@@ -2,8 +2,19 @@ import { useState, type FormEvent } from 'react';
 import {
   GlassButton,
   GlassButtonGroup,
-  GlassButtonGroupItem
+  GlassButtonGroupItem,
+  GlassCard,
+  GlassSlideToConfirm
 } from '@/components/liquid-glass';
+import {
+  GlassDialog,
+  GlassDialogClose,
+  GlassDialogContent,
+  GlassDialogFooter,
+  GlassDialogTitle
+} from '@/components/liquid-glass/glass-dialog';
+import { GlassInput } from '@/components/liquid-glass/glass-input';
+import { toast } from '@/components/liquid-glass/glass-toast';
 import { getWeekStartDate } from '@/lib/calendar-utils';
 import {
   DAY_NAMES_SHORT,
@@ -100,6 +111,7 @@ export function HabitsView({
       payload.createdAt = Date.now();
     }
     await onSaveHabit(editingId, payload);
+    toast.success(editingId ? 'อัปเดตพฤติกรรมแล้ว' : 'เพิ่มพฤติกรรมแล้ว');
     setModalOpen(false);
   };
 
@@ -136,13 +148,13 @@ export function HabitsView({
       </div>
 
       {habits.length === 0 ? (
-        <p className="text-sm text-neutral-400 text-center py-12 border border-dashed border-neutral-300 dark:border-neutral-700 rounded-2xl">
+        <GlassCard className="p-12 text-center text-sm text-neutral-400">
           ยังไม่มีพฤติกรรมที่ติดตาม กดปุ่มด้านบนเพื่อเริ่มสร้าง
-        </p>
+        </GlassCard>
       ) : (
-        <div className="overflow-x-auto border border-neutral-200/80 dark:border-white/10 rounded-2xl bg-white/60 dark:bg-neutral-900/50">
+        <GlassCard className="overflow-x-auto p-0">
           <div className="min-w-[560px] divide-y divide-neutral-200/80 dark:divide-white/10">
-            <div className="grid grid-cols-12 items-center p-3 bg-neutral-100/70 dark:bg-white/5 text-xs font-semibold text-neutral-500">
+            <div className="grid grid-cols-12 items-center p-3 bg-neutral-100/50 dark:bg-white/5 text-xs font-semibold text-neutral-500">
               <div className="col-span-4">พฤติกรรม</div>
               {days.map((d) => (
                 <div
@@ -213,96 +225,85 @@ export function HabitsView({
               );
             })}
           </div>
-        </div>
+        </GlassCard>
       )}
 
-      {modalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/45 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="w-full max-w-sm rounded-3xl bg-white/90 dark:bg-neutral-900/90 backdrop-blur-2xl border border-white/70 dark:border-white/15 p-5 shadow-2xl">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-bold">
-                {editingId ? 'แก้ไขพฤติกรรม' : 'เพิ่มพฤติกรรม'}
-              </h3>
-              <GlassButton
-                size="sm"
-                className="w-8 !px-0"
-                aria-label="ปิด"
-                onClick={() => setModalOpen(false)}
-              >
-                <span className="material-symbols-outlined text-[18px]">close</span>
-              </GlassButton>
+      <GlassDialog open={modalOpen} onOpenChange={setModalOpen}>
+        <GlassDialogContent className="w-[min(26rem,calc(100%-1.5rem))]">
+          <GlassDialogTitle>{editingId ? 'แก้ไขพฤติกรรม' : 'เพิ่มพฤติกรรม'}</GlassDialogTitle>
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label className="block text-xs text-neutral-500 mb-1.5">ชื่อพฤติกรรม</label>
+              <GlassInput
+                type="text"
+                required
+                value={name}
+                onValueChange={setName}
+                placeholder="เช่น อ่านหนังสือ 30 นาที"
+                clearLabel="ล้างชื่อพฤติกรรม"
+                className="w-full"
+              />
             </div>
-            <form onSubmit={handleSubmit} className="space-y-3">
-              <div>
-                <label className="block text-xs text-neutral-500 mb-1">ชื่อพฤติกรรม</label>
-                <input
-                  type="text"
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="เช่น อ่านหนังสือ 30 นาที"
-                  className="w-full px-3 py-2 rounded-xl border border-neutral-300 dark:border-white/15 bg-white/70 dark:bg-white/5 text-sm"
-                />
+
+            <div>
+              <label className="block text-xs text-neutral-500 mb-1.5">วันที่ต้องการทำ</label>
+              <div className="grid grid-cols-7 gap-1">
+                {DAY_NAMES_SHORT.map((lbl, idx) => {
+                  const active = targetDays.includes(idx);
+                  return (
+                    <GlassButton
+                      key={lbl}
+                      type="button"
+                      size="sm"
+                      material={active ? 'tinted' : 'clear'}
+                      className={`!px-0 justify-center ${active ? 'bg-brand text-white' : ''}`}
+                      onClick={() => toggleDay(idx)}
+                    >
+                      {lbl}
+                    </GlassButton>
+                  );
+                })}
               </div>
-              <div>
-                <label className="block text-xs text-neutral-500 mb-1.5">วันที่ต้องการทำ</label>
-                <div className="grid grid-cols-7 gap-1">
-                  {DAY_NAMES_SHORT.map((lbl, idx) => {
-                    const active = targetDays.includes(idx);
-                    return (
-                      <button
-                        key={lbl}
-                        type="button"
-                        onClick={() => toggleDay(idx)}
-                        className={`py-1.5 rounded-lg text-xs border transition ${
-                          active
-                            ? 'bg-brand text-white border-brand font-semibold'
-                            : 'border-neutral-300 dark:border-white/15'
-                        }`}
-                      >
-                        {lbl}
-                      </button>
-                    );
-                  })}
-                </div>
+            </div>
+
+            <div>
+              <label className="block text-xs text-neutral-500 mb-1.5">สีประจำรายการ</label>
+              <input
+                type="color"
+                value={color}
+                onChange={(e) => setColor(e.target.value)}
+                className="w-full h-10 rounded-full border border-neutral-300 dark:border-white/15 bg-transparent p-1 cursor-pointer"
+              />
+            </div>
+
+            {editingId && (
+              <div className="pt-2 border-t border-neutral-200/70 dark:border-white/10">
+                <GlassSlideToConfirm
+                  size="sm"
+                  fillClassName="bg-red-500 text-white"
+                  pendingLabel="กำลังลบ..."
+                  successLabel="ลบแล้ว"
+                  onConfirm={async () => {
+                    await onDeleteHabit(editingId);
+                    toast.success('ลบพฤติกรรมแล้ว');
+                    setModalOpen(false);
+                  }}
+                >
+                  เลื่อนเพื่อลบพฤติกรรมนี้
+                </GlassSlideToConfirm>
               </div>
-              <div>
-                <label className="block text-xs text-neutral-500 mb-1">สีประจำรายการ</label>
-                <input
-                  type="color"
-                  value={color}
-                  onChange={(e) => setColor(e.target.value)}
-                  className="w-full h-10 rounded-xl border border-neutral-300 dark:border-white/15 bg-transparent p-1 cursor-pointer"
-                />
-              </div>
-              <div className="flex items-center justify-between pt-2">
-                {editingId ? (
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      await onDeleteHabit(editingId);
-                      setModalOpen(false);
-                    }}
-                    className="px-4 h-10 rounded-full text-sm text-brand border border-brand/40"
-                  >
-                    ลบ
-                  </button>
-                ) : (
-                  <span />
-                )}
-                <div className="flex gap-2">
-                  <GlassButton type="button" onClick={() => setModalOpen(false)}>
-                    ยกเลิก
-                  </GlassButton>
-                  <GlassButton type="submit" material="tinted" className="bg-brand text-white">
-                    บันทึก
-                  </GlassButton>
-                </div>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+            )}
+
+            <GlassDialogFooter>
+              <GlassDialogClose>ยกเลิก</GlassDialogClose>
+              <GlassButton type="submit" size="lg" material="tinted" className="bg-brand text-white">
+                บันทึก
+              </GlassButton>
+            </GlassDialogFooter>
+          </form>
+        </GlassDialogContent>
+      </GlassDialog>
     </div>
   );
 }
