@@ -631,6 +631,7 @@ export function CalendarSection({
             />
           </div>
           <GlassSelect
+            label={<span className="sr-only">หมวดหมู่</span>}
             className="w-44"
             placeholder="ทุกหมวดหมู่"
             value={filterCategory}
