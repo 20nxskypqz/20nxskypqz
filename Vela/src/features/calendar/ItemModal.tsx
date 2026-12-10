@@ -258,6 +258,7 @@ export function ItemModal({
               />
               {!isCountdown && (
                 <GlassSelect
+                  label="เกิดซ้ำ"
                   className="w-40"
                   value={recurrence}
                   onValueChange={(v) => v && setRecurrence(v as RecurrenceType)}
