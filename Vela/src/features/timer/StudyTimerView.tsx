@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { GlassButton, GlassCard, GlassTabs } from '@/components/liquid-glass';
+import { GlassBadge, GlassButton, GlassCard, GlassTabs } from '@/components/liquid-glass';
+import { GlassInput } from '@/components/liquid-glass/glass-input';
 import { formatDurationClock, formatDurationThai } from '@/lib/calendar-utils';
 import { THAI_MONTHS, formatDateKey, parseDateKey, shiftDateKey } from '@/lib/thai-calendar';
 import type { StudyLog, Subject, UserProfile } from '@/types/vela';
@@ -73,7 +74,7 @@ export function StudyTimerView({
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-      <section className="lg:col-span-6 p-5 rounded-3xl border border-neutral-200/80 dark:border-white/10 bg-white/60 dark:bg-neutral-900/50 flex flex-col gap-4">
+      <GlassCard className="lg:col-span-6 p-5 rounded-3xl flex flex-col gap-4">
         <div className="flex justify-center">
           <GlassTabs
             aria-label="โหมดจับเวลา"
@@ -101,48 +102,42 @@ export function StudyTimerView({
         <div>
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-semibold text-neutral-500">เลือกวิชาที่กำลังอ่าน</span>
-            <button
-              type="button"
-              onClick={() => onOpenSubjectModal(null)}
-              className="text-xs text-brand font-semibold hover:underline"
-            >
+            <GlassButton size="sm" onClick={() => onOpenSubjectModal(null)}>
               + เพิ่มวิชา
-            </button>
+            </GlassButton>
           </div>
           <div className="flex flex-wrap gap-1.5">
-            <button
+            <GlassButton
               type="button"
+              size="sm"
+              material={!timer.subjectId ? 'tinted' : 'clear'}
+              className={!timer.subjectId ? 'bg-brand text-white' : ''}
               onClick={() => onSelectSubject('')}
-              className={`px-3 py-1 rounded-xl text-xs border transition ${
-                !timer.subjectId
-                  ? 'bg-brand text-white border-brand font-semibold'
-                  : 'border-neutral-300 dark:border-white/15'
-              }`}
             >
               ทั่วไป
-            </button>
+            </GlassButton>
             {subjects.map((s) => {
               const active = timer.subjectId === s.id;
               return (
-                <button
+                <GlassButton
                   key={s.id}
                   type="button"
-                  onClick={() => onSelectSubject(s.id)}
+                  size="sm"
+                  material={active ? 'tinted' : 'clear'}
                   style={active ? { backgroundColor: s.color || '#FF6411' } : undefined}
-                  className={`px-3 py-1 rounded-xl text-xs border transition flex items-center gap-1.5 ${
-                    active
-                      ? 'text-white border-transparent font-semibold'
-                      : 'border-neutral-300 dark:border-white/15'
-                  }`}
+                  className={active ? 'text-white' : ''}
+                  onClick={() => onSelectSubject(s.id)}
                 >
-                  {!active && (
-                    <span
-                      className="w-2 h-2 rounded-full"
-                      style={{ backgroundColor: s.color || '#FF6411' }}
-                    />
-                  )}
-                  <span className="thai-text">{s.name}</span>
-                </button>
+                  <span className="flex items-center gap-1.5">
+                    {!active && (
+                      <span
+                        className="w-2 h-2 rounded-full"
+                        style={{ backgroundColor: s.color || '#FF6411' }}
+                      />
+                    )}
+                    <span className="thai-text">{s.name}</span>
+                  </span>
+                </GlassButton>
               );
             })}
           </div>
@@ -150,37 +145,48 @@ export function StudyTimerView({
 
         {timer.mode === 'countdown' && !timer.running && timer.elapsedSec === 0 && (
           <div className="flex items-center justify-center gap-2 flex-wrap">
-            {[15, 25, 45, 60].map((mins) => (
-              <button
-                key={mins}
-                type="button"
-                onClick={() => onSetCountdownMinutes(mins)}
-                className={`px-3 py-1 rounded-lg text-xs border ${
-                  timer.targetSec === mins * 60
-                    ? 'bg-brand text-white border-brand font-semibold'
-                    : 'border-neutral-300 dark:border-white/15'
-                }`}
-              >
-                {mins} นาที
-              </button>
-            ))}
-            <input
+            {[15, 25, 45, 60].map((mins) => {
+              const active = timer.targetSec === mins * 60;
+              return (
+                <GlassButton
+                  key={mins}
+                  type="button"
+                  size="sm"
+                  material={active ? 'tinted' : 'clear'}
+                  className={active ? 'bg-brand text-white' : ''}
+                  onClick={() => onSetCountdownMinutes(mins)}
+                >
+                  {mins} นาที
+                </GlassButton>
+              );
+            })}
+            <GlassInput
               type="number"
+              size="sm"
               min={1}
               max={600}
+              clearable={false}
               value={customMinutes}
-              onChange={(e) => {
-                setCustomMinutes(e.target.value);
-                const v = parseInt(e.target.value, 10);
+              onValueChange={(val) => {
+                setCustomMinutes(val);
+                const v = parseInt(val, 10);
                 if (v > 0) onSetCountdownMinutes(v);
               }}
               placeholder="กำหนดนาที"
-              className="w-24 px-2 py-1 rounded-lg border border-neutral-300 dark:border-white/15 bg-white/70 dark:bg-white/5 text-xs text-center"
+              className="w-28"
             />
           </div>
         )}
 
-        <GlassCard className="py-8 text-center">
+        <GlassCard className="relative py-8 text-center">
+          {timer.running && (
+            <GlassBadge
+              className="absolute -top-2.5 right-4 w-24 bg-brand text-white"
+              dotColor="#ffffff"
+            >
+              กำลังจับเวลา
+            </GlassBadge>
+          )}
           <div className="text-xs font-semibold text-brand mb-2">
             {activeSubj ? activeSubj.name : 'ทั่วไป'}
           </div>
@@ -221,10 +227,10 @@ export function StudyTimerView({
             </span>
           </GlassButton>
         )}
-      </section>
+      </GlassCard>
 
       <section className="lg:col-span-6 space-y-4">
-        <div className="p-5 rounded-3xl border border-neutral-200/80 dark:border-white/10 bg-white/60 dark:bg-neutral-900/50">
+        <GlassCard className="p-5 rounded-3xl">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
             <h3 className="font-bold text-base">สถิติเวลาอ่านหนังสือ</h3>
             <GlassTabs
@@ -275,9 +281,9 @@ export function StudyTimerView({
               })}
             </div>
           )}
-        </div>
+        </GlassCard>
 
-        <div className="p-5 rounded-3xl border border-neutral-200/80 dark:border-white/10 bg-white/60 dark:bg-neutral-900/50">
+        <GlassCard className="p-5 rounded-3xl">
           <h3 className="font-bold text-base mb-3">บันทึกเวลาล่าสุด</h3>
           {studyLogs.length === 0 ? (
             <p className="text-xs text-neutral-400 text-center py-4">ยังไม่มีบันทึกการอ่านหนังสือ</p>
@@ -310,20 +316,21 @@ export function StudyTimerView({
                       <span className="text-xs font-bold text-brand">
                         {formatDurationThai(log.durationSec)}
                       </span>
-                      <button
-                        type="button"
+                      <GlassButton
+                        size="sm"
+                        className="w-8 !px-0"
+                        aria-label="ลบบันทึก"
                         onClick={() => onDeleteLog(log.id)}
-                        className="text-neutral-400 hover:text-brand flex items-center"
                       >
-                        <span className="material-symbols-outlined text-[16px]">delete</span>
-                      </button>
+                        <span className="material-symbols-outlined text-[15px]">delete</span>
+                      </GlassButton>
                     </div>
                   </div>
                 );
               })}
             </div>
           )}
-        </div>
+        </GlassCard>
       </section>
     </div>
   );
