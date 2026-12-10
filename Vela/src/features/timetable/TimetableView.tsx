@@ -1,8 +1,17 @@
 import { useState, type FormEvent } from 'react';
-import { GlassButton } from '@/components/liquid-glass';
+import { GlassButton, GlassCard, GlassSlideToConfirm } from '@/components/liquid-glass';
 import { Checkbox } from '@/components/liquid-glass/controls/Checkbox';
 import { GlassDateReel } from '@/components/liquid-glass/glass-date-reel';
+import {
+  GlassDialog,
+  GlassDialogClose,
+  GlassDialogContent,
+  GlassDialogFooter,
+  GlassDialogTitle
+} from '@/components/liquid-glass/glass-dialog';
+import { GlassInput } from '@/components/liquid-glass/glass-input';
 import { GlassSelect } from '@/components/liquid-glass/glass-select';
+import { toast } from '@/components/liquid-glass/glass-toast';
 import { DEFAULT_BRAND_COLOR } from '@/lib/config';
 import { DAY_NAMES_FULL, formatTimeDisplay } from '@/lib/thai-calendar';
 import type { SlotType, TimetableSlot, UserProfile } from '@/types/vela';
@@ -119,8 +128,10 @@ export function TimetableView({
       for (const d of [1, 2, 3, 4, 5]) {
         await onSaveSlot(null, { ...base, dayOfWeek: d });
       }
+      toast.success('เพิ่มคาบวันจันทร์ - ศุกร์แล้ว');
     } else {
       await onSaveSlot(editingId, { ...base, dayOfWeek });
+      toast.success(editingId ? 'อัปเดตคาบเรียนแล้ว' : 'เพิ่มคาบเรียนแล้ว');
     }
     setModalOpen(false);
   };
@@ -164,21 +175,14 @@ export function TimetableView({
         {order.map((dayIdx) => {
           const slots = timetable.filter((s) => Number(s.dayOfWeek) === dayIdx);
           return (
-            <div
-              key={dayIdx}
-              className="p-3.5 rounded-2xl border border-neutral-200/80 dark:border-white/10 bg-white/60 dark:bg-neutral-900/50 flex flex-col gap-2 min-w-0"
-            >
+            <GlassCard key={dayIdx} className="p-3.5 flex flex-col gap-2 min-w-0">
               <div className="flex items-center justify-between pb-2 border-b border-neutral-200/80 dark:border-white/10">
                 <h3 className={`font-bold text-sm ${dayIdx === 0 ? 'text-brand' : ''}`}>
                   {DAY_NAMES_FULL[dayIdx]}
                 </h3>
-                <button
-                  type="button"
-                  onClick={() => openNew('class', dayIdx, false)}
-                  className="text-xs text-neutral-400 hover:text-brand"
-                >
+                <GlassButton size="sm" onClick={() => openNew('class', dayIdx, false)}>
                   + เพิ่ม
-                </button>
+                </GlassButton>
               </div>
 
               {slots.length === 0 ? (
@@ -231,26 +235,17 @@ export function TimetableView({
                   );
                 })
               )}
-            </div>
+            </GlassCard>
           );
         })}
       </div>
 
-      {modalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/45 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
-          <div className="w-full max-w-md rounded-3xl bg-white/90 dark:bg-neutral-900/90 backdrop-blur-2xl border border-white/70 dark:border-white/15 p-5 my-auto shadow-2xl">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-bold">{editingId ? 'แก้ไขคาบเรียน' : 'เพิ่มคาบเรียน'}</h3>
-              <GlassButton
-                size="sm"
-                className="w-8 !px-0"
-                aria-label="ปิด"
-                onClick={() => setModalOpen(false)}
-              >
-                <span className="material-symbols-outlined text-[18px]">close</span>
-              </GlassButton>
-            </div>
-            <form onSubmit={handleSubmit} className="space-y-3">
+      <GlassDialog open={modalOpen} onOpenChange={setModalOpen}>
+        <GlassDialogContent className="w-[min(30rem,calc(100%-1.5rem))] max-h-[90vh]">
+          <GlassDialogTitle>{editingId ? 'แก้ไขคาบเรียน' : 'เพิ่มคาบเรียน'}</GlassDialogTitle>
+
+          <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col gap-4">
+            <div className="min-h-0 flex-1 overflow-y-auto pr-1 space-y-3">
               <GlassSelect
                 label="ประเภทคาบ"
                 className="w-full"
@@ -282,18 +277,20 @@ export function TimetableView({
               )}
 
               <div>
-                <label className="block text-xs text-neutral-500 mb-1">ชื่อวิชา / ชื่อคาบ</label>
-                <input
+                <label className="block text-xs text-neutral-500 mb-1.5">ชื่อวิชา / ชื่อคาบ</label>
+                <GlassInput
                   type="text"
                   required
                   value={subject}
-                  onChange={(e) => setSubject(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-neutral-300 dark:border-white/15 bg-white/70 dark:bg-white/5 text-sm"
+                  onValueChange={setSubject}
+                  placeholder="เช่น คณิตศาสตร์"
+                  clearLabel="ล้างชื่อวิชา"
+                  className="w-full"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="p-2.5 rounded-2xl border border-neutral-200/80 dark:border-white/10 bg-white/60 dark:bg-white/5">
+                <div className="p-2.5 rounded-2xl border border-neutral-200/80 dark:border-white/10 bg-white/40 dark:bg-white/5">
                   <label className="block text-xs font-semibold text-neutral-500 mb-1.5 text-center">
                     เวลาเริ่ม
                   </label>
@@ -309,7 +306,7 @@ export function TimetableView({
                     />
                   </div>
                 </div>
-                <div className="p-2.5 rounded-2xl border border-neutral-200/80 dark:border-white/10 bg-white/60 dark:bg-white/5">
+                <div className="p-2.5 rounded-2xl border border-neutral-200/80 dark:border-white/10 bg-white/40 dark:bg-white/5">
                   <label className="block text-xs font-semibold text-neutral-500 mb-1.5 text-center">
                     เวลาจบ
                   </label>
@@ -327,55 +324,57 @@ export function TimetableView({
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-3 gap-2 items-end">
                 <div className="col-span-2">
-                  <label className="block text-xs text-neutral-500 mb-1">ห้องเรียน / สถานที่</label>
-                  <input
+                  <label className="block text-xs text-neutral-500 mb-1.5">ห้องเรียน / สถานที่</label>
+                  <GlassInput
                     type="text"
                     value={room}
-                    onChange={(e) => setRoom(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-neutral-300 dark:border-white/15 bg-white/70 dark:bg-white/5 text-sm"
+                    onValueChange={setRoom}
+                    placeholder="เช่น ห้อง 402"
+                    clearLabel="ล้างห้องเรียน"
+                    className="w-full"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-neutral-500 mb-1">สี</label>
+                  <label className="block text-xs text-neutral-500 mb-1.5">สี</label>
                   <input
                     type="color"
                     value={color}
                     onChange={(e) => setColor(e.target.value)}
-                    className="w-full h-10 rounded-xl border border-neutral-300 dark:border-white/15 bg-transparent p-1 cursor-pointer"
+                    className="w-full h-10 rounded-full border border-neutral-300 dark:border-white/15 bg-transparent p-1 cursor-pointer"
                   />
                 </div>
               </div>
 
-              <div className="flex items-center justify-between pt-2">
-                {editingId ? (
-                  <button
-                    type="button"
-                    onClick={async () => {
+              {editingId && (
+                <div className="pt-2 border-t border-neutral-200/70 dark:border-white/10">
+                  <GlassSlideToConfirm
+                    size="sm"
+                    fillClassName="bg-red-500 text-white"
+                    pendingLabel="กำลังลบ..."
+                    successLabel="ลบแล้ว"
+                    onConfirm={async () => {
                       await onDeleteSlot(editingId);
+                      toast.success('ลบคาบเรียนแล้ว');
                       setModalOpen(false);
                     }}
-                    className="px-4 h-10 rounded-full text-sm text-brand border border-brand/40"
                   >
-                    ลบ
-                  </button>
-                ) : (
-                  <span />
-                )}
-                <div className="flex gap-2">
-                  <GlassButton type="button" onClick={() => setModalOpen(false)}>
-                    ยกเลิก
-                  </GlassButton>
-                  <GlassButton type="submit" material="tinted" className="bg-brand text-white">
-                    บันทึก
-                  </GlassButton>
+                    เลื่อนเพื่อลบคาบเรียนนี้
+                  </GlassSlideToConfirm>
                 </div>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+              )}
+            </div>
+
+            <GlassDialogFooter>
+              <GlassDialogClose>ยกเลิก</GlassDialogClose>
+              <GlassButton type="submit" size="lg" material="tinted" className="bg-brand text-white">
+                บันทึก
+              </GlassButton>
+            </GlassDialogFooter>
+          </form>
+        </GlassDialogContent>
+      </GlassDialog>
     </div>
   );
 }
