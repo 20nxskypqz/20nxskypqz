@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { User } from 'firebase/auth';
-import { GlassButton } from '@/components/liquid-glass';
+import { GlassButton, GlassTabs } from '@/components/liquid-glass';
+import {
+  GlassDropdownMenu,
+  GlassDropdownMenuContent,
+  GlassDropdownMenuItem,
+  GlassDropdownMenuTrigger
+} from '@/components/liquid-glass/glass-dropdown-menu';
 import { LoginScreen } from '@/features/auth/LoginScreen';
 import { CalendarSection } from '@/features/calendar/CalendarSection';
 import { ItemModal } from '@/features/calendar/ItemModal';
@@ -56,17 +62,20 @@ import type {
   ViewType
 } from '@/types/vela';
 
-const NAV_TABS: Array<{ id: ViewType; label: string; icon: string }> = [
+const PRIMARY_TABS: Array<{ id: ViewType; label: string; icon: string }> = [
   { id: 'dashboard', label: 'แดชบอร์ด', icon: 'dashboard' },
   { id: 'agenda', label: 'รายการ', icon: 'view_agenda' },
   { id: 'day', label: 'รายวัน', icon: 'today' },
   { id: 'week', label: 'รายสัปดาห์', icon: 'view_week' },
   { id: 'month', label: 'รายเดือน', icon: 'calendar_month' },
-  { id: 'year', label: 'รายปี', icon: 'calendar_view_month' },
-  { id: 'timetable', label: 'ตารางเรียน', icon: 'schedule' },
-  { id: 'habits', label: 'พฤติกรรม', icon: 'local_fire_department' },
+  { id: 'year', label: 'รายปี', icon: 'calendar_view_month' }
+];
+
+const EXTRA_MENU_ITEMS: Array<{ id: ViewType; label: string; icon: string }> = [
   { id: 'todo', label: 'To-do', icon: 'checklist' },
-  { id: 'timer', label: 'จับเวลา', icon: 'timer' }
+  { id: 'habits', label: 'พฤติกรรม', icon: 'local_fire_department' },
+  { id: 'timer', label: 'จับเวลา', icon: 'timer' },
+  { id: 'timetable', label: 'ตารางเรียน', icon: 'schedule' }
 ];
 
 export default function App() {
@@ -223,7 +232,9 @@ export default function App() {
           const [hh, mm] = (!item.allDay && item.startTime ? item.startTime : '09:00')
             .split(':')
             .map(Number);
-          const diffMin = Math.round((new Date(y, m - 1, d, hh, mm, 0).getTime() - now.getTime()) / 60000);
+          const diffMin = Math.round(
+            (new Date(y, m - 1, d, hh, mm, 0).getTime() - now.getTime()) / 60000
+          );
           for (const offset of reminders) {
             const tag = `${item.id}_${dk}_${offset}`;
             if (diffMin <= offset && diffMin >= offset - 1 && !notifiedRef.current.has(tag)) {
@@ -353,6 +364,8 @@ export default function App() {
 
   const isCalendarView =
     view === 'agenda' || view === 'day' || view === 'week' || view === 'month' || view === 'year';
+  const isPrimaryTab = PRIMARY_TABS.some((t) => t.id === view);
+  const activeExtra = EXTRA_MENU_ITEMS.find((item) => item.id === view);
 
   return (
     <>
@@ -391,24 +404,41 @@ export default function App() {
           </GlassButton>
         </header>
 
-        <nav className="flex items-center gap-2 overflow-x-auto pb-3 mb-2">
-          {NAV_TABS.map((tab) => {
-            const active = view === tab.id;
-            return (
-              <GlassButton
-                key={tab.id}
-                size="sm"
-                material={active ? 'tinted' : 'clear'}
-                className={active ? 'bg-brand text-white shrink-0' : 'shrink-0'}
-                onClick={() => setView(tab.id)}
-              >
-                <span className="flex items-center gap-1.5">
-                  <span className="material-symbols-outlined text-[16px]">{tab.icon}</span>
-                  <span>{tab.label}</span>
-                </span>
-              </GlassButton>
-            );
-          })}
+        <nav className="flex flex-wrap items-center justify-between gap-2 pb-4">
+          <div className="overflow-x-auto max-w-full py-1">
+            <GlassTabs
+              aria-label="มุมมองปฏิทิน"
+              value={isPrimaryTab ? view : null}
+              onValueChange={(v) => {
+                if (v) setView(v as ViewType);
+              }}
+              options={PRIMARY_TABS.map((t) => ({
+                value: t.id,
+                label: t.label,
+                icon: <span className="material-symbols-outlined text-[16px]">{t.icon}</span>
+              }))}
+            />
+          </div>
+
+          <GlassDropdownMenu>
+            <GlassDropdownMenuTrigger className="h-10 px-4 text-sm font-semibold">
+              <span className="material-symbols-outlined text-[18px]">
+                {activeExtra ? activeExtra.icon : 'apps'}
+              </span>
+              <span>{activeExtra ? activeExtra.label : 'เครื่องมือ'}</span>
+              <span className="material-symbols-outlined text-[18px] opacity-60">
+                expand_more
+              </span>
+            </GlassDropdownMenuTrigger>
+            <GlassDropdownMenuContent align="end">
+              {EXTRA_MENU_ITEMS.map((item) => (
+                <GlassDropdownMenuItem key={item.id} onSelect={() => setView(item.id)}>
+                  <span className="material-symbols-outlined text-[18px]">{item.icon}</span>
+                  <span>{item.label}</span>
+                </GlassDropdownMenuItem>
+              ))}
+            </GlassDropdownMenuContent>
+          </GlassDropdownMenu>
         </nav>
 
         {isCalendarView ? (
@@ -443,13 +473,13 @@ export default function App() {
             }}
             onOpenItem={(item) => {
               setEditingItem(item);
-              setPresetItemType(item.type || 'event');
+              setPresetItemType(item.type === 'task' ? 'event' : item.type || 'event');
               setItemModalOpen(true);
             }}
             onQuickAdd={(dateKey, presetType = 'event') => {
               if (dateKey) setSelectedDate(dateKey);
               setEditingItem(null);
-              setPresetItemType(presetType);
+              setPresetItemType(presetType === 'task' ? 'event' : presetType);
               setItemModalOpen(true);
             }}
             onToggleTask={(item) => saveItem(user.uid, item.id, { completed: !item.completed })}
@@ -467,13 +497,13 @@ export default function App() {
                 todoItems={todoItems}
                 onOpenItem={(item) => {
                   setEditingItem(item);
-                  setPresetItemType(item.type || 'event');
+                  setPresetItemType(item.type === 'task' ? 'event' : item.type || 'event');
                   setItemModalOpen(true);
                 }}
                 onQuickAdd={(dateKey, presetType = 'event') => {
                   setSelectedDate(dateKey);
                   setEditingItem(null);
-                  setPresetItemType(presetType);
+                  setPresetItemType(presetType === 'task' ? 'event' : presetType);
                   setItemModalOpen(true);
                 }}
               />
@@ -635,6 +665,8 @@ export default function App() {
         selectedDate={selectedDate}
         categories={categories}
         defaultReminders={profile.defaultReminders || [15]}
+        timeFormat={profile.timeFormat}
+        brandColor={profile.brandColor || DEFAULT_BRAND_COLOR}
         onClose={() => setItemModalOpen(false)}
         onSave={async (id, data) => {
           await saveItem(user.uid, id, data);
