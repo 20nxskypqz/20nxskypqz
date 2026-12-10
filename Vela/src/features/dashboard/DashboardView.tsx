@@ -1,4 +1,4 @@
-import { GlassButton, GlassCard } from '@/components/liquid-glass';
+import { GlassBadge, GlassButton, GlassCard } from '@/components/liquid-glass';
 import {
   ITEM_TYPE_META,
   getCountdownBreakdown,
@@ -53,7 +53,10 @@ export function DashboardView({
   const countdowns = items.filter((i) => i.type === 'countdown');
   const todayClasses = timetable.filter((s) => Number(s.dayOfWeek) === today.getDay());
   const todayHabits = habits.filter(
-    (h) => !Array.isArray(h.targetDays) || h.targetDays.length === 0 || h.targetDays.includes(today.getDay())
+    (h) =>
+      !Array.isArray(h.targetDays) ||
+      h.targetDays.length === 0 ||
+      h.targetDays.includes(today.getDay())
   );
   const habitsDoneToday = todayHabits.filter((h) => h.logs && h.logs[todayKey]).length;
 
@@ -97,7 +100,7 @@ export function DashboardView({
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className="p-4 rounded-2xl border border-neutral-200/80 dark:border-white/10 bg-white/60 dark:bg-neutral-900/50">
+        <GlassCard className="p-4">
           <div className="flex items-center justify-between mb-3">
             <h3 className="font-bold text-base">กิจกรรมและงานวันนี้</h3>
             <GlassButton size="sm" onClick={() => onQuickAdd(todayKey, 'event')}>
@@ -114,7 +117,7 @@ export function DashboardView({
                   <div
                     key={item.id}
                     onClick={() => onOpenItem(item)}
-                    className="p-2.5 rounded-xl border border-neutral-200/80 dark:border-white/10 hover:border-brand cursor-pointer flex items-center justify-between gap-2 transition"
+                    className="relative p-2.5 rounded-xl border border-neutral-200/80 dark:border-white/10 hover:border-brand cursor-pointer flex items-center justify-between gap-2 transition"
                   >
                     <div className="flex items-center gap-2 min-w-0">
                       <span
@@ -130,6 +133,11 @@ export function DashboardView({
                       >
                         {item.title}
                       </span>
+                      {item.priority === 'high' && (
+                        <GlassBadge className="w-14 bg-brand text-white shrink-0" dotColor="#ffffff">
+                          ด่วน
+                        </GlassBadge>
+                      )}
                     </div>
                     <span className="text-xs text-neutral-400 shrink-0">
                       {!item.allDay && item.startTime
@@ -141,9 +149,9 @@ export function DashboardView({
               })}
             </div>
           )}
-        </div>
+        </GlassCard>
 
-        <div className="p-4 rounded-2xl border border-neutral-200/80 dark:border-white/10 bg-white/60 dark:bg-neutral-900/50">
+        <GlassCard className="p-4">
           <h3 className="font-bold text-base mb-3">ตารางเรียนวันนี้</h3>
           {todayClasses.length === 0 ? (
             <p className="text-sm text-neutral-400 py-5 text-center">ไม่มีคาบเรียนในวันนี้</p>
@@ -184,9 +192,9 @@ export function DashboardView({
               })}
             </div>
           )}
-        </div>
+        </GlassCard>
 
-        <div className="p-4 rounded-2xl border border-neutral-200/80 dark:border-white/10 bg-white/60 dark:bg-neutral-900/50">
+        <GlassCard className="p-4">
           <h3 className="font-bold text-base mb-3">แผนในอีก 7 วันข้างหน้า</h3>
           {weekItems.length === 0 ? (
             <p className="text-sm text-neutral-400 py-5 text-center">สัปดาห์นี้ยังว่างอยู่</p>
@@ -215,9 +223,9 @@ export function DashboardView({
               })}
             </div>
           )}
-        </div>
+        </GlassCard>
 
-        <div className="p-4 rounded-2xl border border-neutral-200/80 dark:border-white/10 bg-white/60 dark:bg-neutral-900/50">
+        <GlassCard className="p-4">
           <div className="flex items-center justify-between mb-3">
             <h3 className="font-bold text-base">นับถอยหลังวันสำคัญ</h3>
             <GlassButton size="sm" onClick={() => onQuickAdd(todayKey, 'countdown')}>
@@ -269,7 +277,7 @@ export function DashboardView({
               })}
             </div>
           )}
-        </div>
+        </GlassCard>
       </div>
     </div>
   );
