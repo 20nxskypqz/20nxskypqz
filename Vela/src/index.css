@@ -1,0 +1,62 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Sarabun", sans-serif;
+  --color-brand: rgb(var(--brand-rgb));
+  --color-brand-soft: rgb(var(--brand-soft-rgb));
+}
+
+:root {
+  --brand-rgb: 255 100 17;
+  --brand-soft-rgb: 247 120 49;
+}
+
+* {
+  font-family: 'Sarabun', sans-serif;
+}
+
+.material-symbols-outlined {
+  font-family: 'Material Symbols Outlined';
+  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+  line-height: 1;
+  user-select: none;
+}
+
+.app-safe-top {
+  padding-top: calc(env(safe-area-inset-top, 0px) + 2.5rem);
+}
+
+.vela-ambient {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 12% 10%, rgb(var(--brand-rgb) / 0.22) 0%, transparent 45%),
+    radial-gradient(circle at 86% 18%, rgba(99, 102, 241, 0.16) 0%, transparent 42%),
+    radial-gradient(circle at 50% 92%, rgb(var(--brand-soft-rgb) / 0.16) 0%, transparent 48%);
+}
+
+.dark .vela-ambient {
+  background:
+    radial-gradient(circle at 14% 12%, rgb(var(--brand-rgb) / 0.24) 0%, transparent 45%),
+    radial-gradient(circle at 86% 20%, rgba(124, 58, 237, 0.2) 0%, transparent 44%),
+    radial-gradient(circle at 50% 95%, rgb(var(--brand-soft-rgb) / 0.15) 0%, transparent 46%);
+}
+
+.thai-text {
+  line-height: 1.85;
+  padding-top: 2px;
+  padding-bottom: 1px;
+}
+
+.thai-truncate {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.85;
+  padding-top: 4px;
+  padding-bottom: 2px;
+}
