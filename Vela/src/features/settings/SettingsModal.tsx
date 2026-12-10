@@ -1,5 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { GlassButton } from '@/components/liquid-glass';
+import { GlassButton, GlassTabs } from '@/components/liquid-glass';
+import { Switch } from '@/components/liquid-glass/controls/Switch';
+import { GlassSelect } from '@/components/liquid-glass/glass-select';
 import { DEFAULT_BRAND_COLOR, REMINDER_PRESETS } from '@/lib/config';
 import { applyBrandColorToDom, formatReminderLabel } from '@/lib/calendar-utils';
 import type { Category, UserProfile, ViewType } from '@/types/vela';
@@ -14,6 +16,19 @@ interface SettingsModalProps {
   onDeleteCategory: (id: string) => Promise<void>;
   onLogout: () => Promise<void>;
 }
+
+const START_VIEW_OPTIONS = [
+  { value: 'dashboard', label: 'แดชบอร์ด' },
+  { value: 'agenda', label: 'รายการ' },
+  { value: 'day', label: 'รายวัน' },
+  { value: 'week', label: 'รายสัปดาห์' },
+  { value: 'month', label: 'รายเดือน' },
+  { value: 'year', label: 'รายปี' },
+  { value: 'todo', label: 'To-do' },
+  { value: 'habits', label: 'พฤติกรรม' },
+  { value: 'timer', label: 'จับเวลา' },
+  { value: 'timetable', label: 'ตารางเรียน' }
+];
 
 export function SettingsModal({
   open,
@@ -129,33 +144,26 @@ export function SettingsModal({
 
         <form onSubmit={handleSubmit} className="space-y-4 text-sm">
           <div>
-            <label className="block text-xs text-neutral-500 mb-1.5">โหมดการแสดงผล</label>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => previewTheme('light')}
-                className={`py-2 rounded-full border flex items-center justify-center gap-1.5 text-sm font-medium transition ${
-                  theme === 'light'
-                    ? 'bg-brand text-white border-brand font-semibold'
-                    : 'border-neutral-300 dark:border-white/15'
-                }`}
-              >
-                <span className="material-symbols-outlined text-[18px]">light_mode</span>
-                <span>โหมดสว่าง</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => previewTheme('dark')}
-                className={`py-2 rounded-full border flex items-center justify-center gap-1.5 text-sm font-medium transition ${
-                  theme === 'dark'
-                    ? 'bg-brand text-white border-brand font-semibold'
-                    : 'border-neutral-300 dark:border-white/15'
-                }`}
-              >
-                <span className="material-symbols-outlined text-[18px]">dark_mode</span>
-                <span>โหมดมืด</span>
-              </button>
-            </div>
+            <label className="block text-xs text-neutral-500 mb-2">โหมดการแสดงผล</label>
+            <GlassTabs
+              aria-label="โหมดการแสดงผล"
+              value={theme}
+              onValueChange={(v) => {
+                if (v === 'light' || v === 'dark') previewTheme(v);
+              }}
+              options={[
+                {
+                  value: 'light',
+                  label: 'โหมดสว่าง',
+                  icon: <span className="material-symbols-outlined text-[18px]">light_mode</span>
+                },
+                {
+                  value: 'dark',
+                  label: 'โหมดมืด',
+                  icon: <span className="material-symbols-outlined text-[18px]">dark_mode</span>
+                }
+              ]}
+            />
           </div>
 
           <div>
@@ -185,90 +193,69 @@ export function SettingsModal({
             </div>
           </div>
 
-          <div>
-            <label className="block text-xs text-neutral-500 mb-1">หน้าแรกเมื่อเปิดแอป</label>
-            <select
-              value={startView}
-              onChange={(e) => setStartView(e.target.value as ViewType)}
-              className="w-full h-10 px-3 rounded-xl border border-neutral-300 dark:border-white/15 bg-white dark:bg-neutral-900"
-            >
-              <option value="dashboard">แดชบอร์ด</option>
-              <option value="agenda">รายการ</option>
-              <option value="day">รายวัน</option>
-              <option value="week">รายสัปดาห์</option>
-              <option value="month">รายเดือน</option>
-              <option value="year">รายปี</option>
-              <option value="timetable">ตารางเรียน</option>
-              <option value="habits">พฤติกรรม</option>
-              <option value="todo">To-do</option>
-              <option value="timer">จับเวลา</option>
-            </select>
+          <GlassSelect
+            label="หน้าแรกเมื่อเปิดแอป"
+            className="w-full"
+            value={startView}
+            onValueChange={(v) => v && setStartView(v as ViewType)}
+            options={START_VIEW_OPTIONS}
+          />
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <GlassSelect
+              label="เริ่มสัปดาห์"
+              className="w-full"
+              value={String(weekStart)}
+              onValueChange={(v) => v && setWeekStart(Number(v) as 0 | 1)}
+              options={[
+                { value: '0', label: 'วันอาทิตย์' },
+                { value: '1', label: 'วันจันทร์' }
+              ]}
+            />
+            <GlassSelect
+              label="เวลา"
+              className="w-full"
+              value={timeFormat}
+              onValueChange={(v) => v && setTimeFormat(v as '24' | '12')}
+              options={[
+                { value: '24', label: '24 ชม.' },
+                { value: '12', label: '12 ชม.' }
+              ]}
+            />
+            <GlassSelect
+              label="รูปแบบปี"
+              className="w-full"
+              value={yearFormat}
+              onValueChange={(v) => v && setYearFormat(v as 'be' | 'ad')}
+              options={[
+                { value: 'be', label: 'พ.ศ.' },
+                { value: 'ad', label: 'ค.ศ.' }
+              ]}
+            />
           </div>
 
-          <div className="grid grid-cols-3 gap-2">
-            <div>
-              <label className="block text-xs text-neutral-500 mb-1">เริ่มสัปดาห์</label>
-              <select
-                value={weekStart}
-                onChange={(e) => setWeekStart(Number(e.target.value) as 0 | 1)}
-                className="w-full h-10 px-2 rounded-xl border border-neutral-300 dark:border-white/15 bg-white dark:bg-neutral-900"
-              >
-                <option value={0}>วันอาทิตย์</option>
-                <option value={1}>วันจันทร์</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs text-neutral-500 mb-1">เวลา</label>
-              <select
-                value={timeFormat}
-                onChange={(e) => setTimeFormat(e.target.value as '24' | '12')}
-                className="w-full h-10 px-2 rounded-xl border border-neutral-300 dark:border-white/15 bg-white dark:bg-neutral-900"
-              >
-                <option value="24">24 ชม.</option>
-                <option value="12">12 ชม.</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs text-neutral-500 mb-1">รูปแบบปี</label>
-              <select
-                value={yearFormat}
-                onChange={(e) => setYearFormat(e.target.value as 'be' | 'ad')}
-                className="w-full h-10 px-2 rounded-xl border border-neutral-300 dark:border-white/15 bg-white dark:bg-neutral-900"
-              >
-                <option value="be">พ.ศ.</option>
-                <option value="ad">ค.ศ.</option>
-              </select>
-            </div>
-          </div>
-
-          <div className="space-y-2 pt-1">
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={showHolidays}
-                onChange={(e) => setShowHolidays(e.target.checked)}
-                className="accent-brand w-4 h-4"
-              />
-              <span>แสดงวันหยุดราชการไทย</span>
-            </label>
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={showLunar}
-                onChange={(e) => setShowLunar(e.target.checked)}
-                className="accent-brand w-4 h-4"
-              />
-              <span>แสดงวันพระและข้างขึ้นข้างแรม</span>
-            </label>
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={notificationsEnabled}
-                onChange={(e) => setNotificationsEnabled(e.target.checked)}
-                className="accent-brand w-4 h-4"
-              />
-              <span>เปิดการแจ้งเตือนกิจกรรม</span>
-            </label>
+          <div className="space-y-3 pt-1">
+            <Switch
+              label="แสดงวันหยุดราชการไทย"
+              checked={showHolidays}
+              onChange={setShowHolidays}
+              color={brandColor}
+              size="sm"
+            />
+            <Switch
+              label="แสดงวันพระและข้างขึ้นข้างแรม"
+              checked={showLunar}
+              onChange={setShowLunar}
+              color={brandColor}
+              size="sm"
+            />
+            <Switch
+              label="เปิดการแจ้งเตือนกิจกรรม"
+              checked={notificationsEnabled}
+              onChange={setNotificationsEnabled}
+              color={brandColor}
+              size="sm"
+            />
           </div>
 
           <div>
