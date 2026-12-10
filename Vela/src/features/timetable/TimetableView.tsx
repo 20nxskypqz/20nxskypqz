@@ -1,5 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import { GlassButton } from '@/components/liquid-glass';
+import { Checkbox } from '@/components/liquid-glass/controls/Checkbox';
+import { GlassDateReel } from '@/components/liquid-glass/glass-date-reel';
+import { GlassSelect } from '@/components/liquid-glass/glass-select';
+import { DEFAULT_BRAND_COLOR } from '@/lib/config';
 import { DAY_NAMES_FULL, formatTimeDisplay } from '@/lib/thai-calendar';
 import type { SlotType, TimetableSlot, UserProfile } from '@/types/vela';
 
@@ -10,12 +14,31 @@ interface TimetableViewProps {
   onDeleteSlot: (slotId: string) => Promise<void>;
 }
 
+const SLOT_TYPE_OPTIONS = [
+  { value: 'class', label: 'คาบเรียน' },
+  { value: 'lunch', label: 'พักเที่ยง' },
+  { value: 'free', label: 'คาบว่าง' }
+];
+
+const DAY_OPTIONS = [
+  { value: '1', label: 'วันจันทร์' },
+  { value: '2', label: 'วันอังคาร' },
+  { value: '3', label: 'วันพุธ' },
+  { value: '4', label: 'วันพฤหัสบดี' },
+  { value: '5', label: 'วันศุกร์' },
+  { value: '6', label: 'วันเสาร์' },
+  { value: '0', label: 'วันอาทิตย์' }
+];
+
 export function TimetableView({
   profile,
   timetable,
   onSaveSlot,
   onDeleteSlot
 }: TimetableViewProps) {
+  const brandColor = profile.brandColor || DEFAULT_BRAND_COLOR;
+  const hourCycle: 12 | 24 = profile.timeFormat === '12' ? 12 : 24;
+
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [slotType, setSlotType] = useState<SlotType>('class');
@@ -25,7 +48,7 @@ export function TimetableView({
   const [startTime, setStartTime] = useState('08:30');
   const [endTime, setEndTime] = useState('09:30');
   const [room, setRoom] = useState('');
-  const [color, setColor] = useState(profile.brandColor || '#FF6411');
+  const [color, setColor] = useState(brandColor);
 
   const openNew = (presetType: SlotType, presetDay = 1, isMonFri = false) => {
     setEditingId(null);
@@ -37,7 +60,7 @@ export function TimetableView({
       setSubject('พักเที่ยง');
       setStartTime('12:00');
       setEndTime('13:00');
-      setColor(profile.brandColor || '#FF6411');
+      setColor(brandColor);
     } else if (presetType === 'free') {
       setSubject('คาบว่าง');
       setStartTime('08:30');
@@ -47,7 +70,7 @@ export function TimetableView({
       setSubject('');
       setStartTime('08:30');
       setEndTime('09:30');
-      setColor(profile.brandColor || '#FF6411');
+      setColor(brandColor);
     }
     setModalOpen(true);
   };
@@ -61,7 +84,7 @@ export function TimetableView({
     setStartTime(slot.startTime || '08:30');
     setEndTime(slot.endTime || '09:30');
     setRoom(slot.room || '');
-    setColor(slot.color || profile.brandColor || '#FF6411');
+    setColor(slot.color || brandColor);
     setModalOpen(true);
   };
 
@@ -72,13 +95,13 @@ export function TimetableView({
       setSubject('พักเที่ยง');
       setStartTime('12:00');
       setEndTime('13:00');
-      setColor(profile.brandColor || '#FF6411');
+      setColor(brandColor);
     } else if (nextType === 'free') {
       setSubject('คาบว่าง');
       setColor('#737373');
     } else if (subject === 'พักเที่ยง' || subject === 'คาบว่าง') {
       setSubject('');
-      setColor(profile.brandColor || '#FF6411');
+      setColor(brandColor);
     }
   };
 
@@ -177,7 +200,7 @@ export function TimetableView({
                       <span
                         className="w-1.5 self-stretch rounded-full shrink-0"
                         style={{
-                          backgroundColor: isFree ? '#A3A3A3' : slot.color || profile.brandColor
+                          backgroundColor: isFree ? '#A3A3A3' : slot.color || brandColor
                         }}
                       />
                       <div className="min-w-0 flex-1">
@@ -214,8 +237,8 @@ export function TimetableView({
       </div>
 
       {modalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/45 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="w-full max-w-sm rounded-3xl bg-white/90 dark:bg-neutral-900/90 backdrop-blur-2xl border border-white/70 dark:border-white/15 p-5 shadow-2xl">
+        <div className="fixed inset-0 z-50 bg-black/45 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
+          <div className="w-full max-w-md rounded-3xl bg-white/90 dark:bg-neutral-900/90 backdrop-blur-2xl border border-white/70 dark:border-white/15 p-5 my-auto shadow-2xl">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg font-bold">{editingId ? 'แก้ไขคาบเรียน' : 'เพิ่มคาบเรียน'}</h3>
               <GlassButton
@@ -228,48 +251,34 @@ export function TimetableView({
               </GlassButton>
             </div>
             <form onSubmit={handleSubmit} className="space-y-3">
-              <div>
-                <label className="block text-xs text-neutral-500 mb-1">ประเภทคาบ</label>
-                <select
-                  value={slotType}
-                  onChange={(e) => handleTypeChange(e.target.value as SlotType)}
-                  className="w-full h-10 px-3 rounded-xl border border-neutral-300 dark:border-white/15 bg-white dark:bg-neutral-900 text-sm"
-                >
-                  <option value="class">คาบเรียน</option>
-                  <option value="lunch">พักเที่ยง</option>
-                  <option value="free">คาบว่าง</option>
-                </select>
-              </div>
+              <GlassSelect
+                label="ประเภทคาบ"
+                className="w-full"
+                value={slotType}
+                onValueChange={(v) => v && handleTypeChange(v as SlotType)}
+                options={SLOT_TYPE_OPTIONS}
+              />
 
               {!editingId && (
-                <label className="flex items-center gap-2 text-sm cursor-pointer">
-                  <input
-                    type="checkbox"
+                <div className="pt-1">
+                  <Checkbox
+                    label="เพิ่มพร้อมกันวันจันทร์ - ศุกร์"
+                    size="sm"
+                    color={brandColor}
                     checked={monFri}
-                    onChange={(e) => setMonFri(e.target.checked)}
-                    className="accent-brand w-4 h-4"
+                    onChange={setMonFri}
                   />
-                  <span>เพิ่มพร้อมกันวันจันทร์ - ศุกร์</span>
-                </label>
+                </div>
               )}
 
               {(editingId || !monFri) && (
-                <div>
-                  <label className="block text-xs text-neutral-500 mb-1">วัน</label>
-                  <select
-                    value={dayOfWeek}
-                    onChange={(e) => setDayOfWeek(Number(e.target.value))}
-                    className="w-full h-10 px-3 rounded-xl border border-neutral-300 dark:border-white/15 bg-white dark:bg-neutral-900 text-sm"
-                  >
-                    <option value={1}>วันจันทร์</option>
-                    <option value={2}>วันอังคาร</option>
-                    <option value={3}>วันพุธ</option>
-                    <option value={4}>วันพฤหัสบดี</option>
-                    <option value={5}>วันศุกร์</option>
-                    <option value={6}>วันเสาร์</option>
-                    <option value={0}>วันอาทิตย์</option>
-                  </select>
-                </div>
+                <GlassSelect
+                  label="วัน"
+                  className="w-full"
+                  value={String(dayOfWeek)}
+                  onValueChange={(v) => v && setDayOfWeek(Number(v))}
+                  options={DAY_OPTIONS}
+                />
               )}
 
               <div>
@@ -283,26 +292,38 @@ export function TimetableView({
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-xs text-neutral-500 mb-1">เวลาเริ่ม</label>
-                  <input
-                    type="time"
-                    required
-                    value={startTime}
-                    onChange={(e) => setStartTime(e.target.value)}
-                    className="w-full px-2.5 py-2 rounded-xl border border-neutral-300 dark:border-white/15 bg-white/70 dark:bg-white/5 text-sm"
-                  />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="p-2.5 rounded-2xl border border-neutral-200/80 dark:border-white/10 bg-white/60 dark:bg-white/5">
+                  <label className="block text-xs font-semibold text-neutral-500 mb-1.5 text-center">
+                    เวลาเริ่ม
+                  </label>
+                  <div className="flex justify-center">
+                    <GlassDateReel
+                      key={`slot_start_${editingId || 'new'}`}
+                      aria-label="เวลาเริ่ม"
+                      mode="time"
+                      hourCycle={hourCycle}
+                      minuteStep={5}
+                      value={startTime}
+                      onValueChange={(v) => v && setStartTime(v.slice(0, 5))}
+                    />
+                  </div>
                 </div>
-                <div>
-                  <label className="block text-xs text-neutral-500 mb-1">เวลาจบ</label>
-                  <input
-                    type="time"
-                    required
-                    value={endTime}
-                    onChange={(e) => setEndTime(e.target.value)}
-                    className="w-full px-2.5 py-2 rounded-xl border border-neutral-300 dark:border-white/15 bg-white/70 dark:bg-white/5 text-sm"
-                  />
+                <div className="p-2.5 rounded-2xl border border-neutral-200/80 dark:border-white/10 bg-white/60 dark:bg-white/5">
+                  <label className="block text-xs font-semibold text-neutral-500 mb-1.5 text-center">
+                    เวลาจบ
+                  </label>
+                  <div className="flex justify-center">
+                    <GlassDateReel
+                      key={`slot_end_${editingId || 'new'}`}
+                      aria-label="เวลาจบ"
+                      mode="time"
+                      hourCycle={hourCycle}
+                      minuteStep={5}
+                      value={endTime}
+                      onValueChange={(v) => v && setEndTime(v.slice(0, 5))}
+                    />
+                  </div>
                 </div>
               </div>
 
