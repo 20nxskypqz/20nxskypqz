@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react';
-import { GlassButton } from '@/components/liquid-glass';
+import { GlassButton, GlassCard } from '@/components/liquid-glass';
 import { Checkbox } from '@/components/liquid-glass/controls/Checkbox';
 import { GlassDateReel } from '@/components/liquid-glass/glass-date-reel';
+import { GlassInput } from '@/components/liquid-glass/glass-input';
 import { DEFAULT_BRAND_COLOR } from '@/lib/config';
 import { THAI_MONTHS, formatDateKey, parseDateKey } from '@/lib/thai-calendar';
 import type { Subject, TodoItem, TodoList, UserProfile } from '@/types/vela';
@@ -15,9 +16,9 @@ interface TodoViewProps {
   subjectFilter: string;
   onSelectList: (id: string) => void;
   onFilterSubject: (id: string) => void;
-  onCreateList: () => Promise<void>;
-  onDeleteList: (list: TodoList) => Promise<void>;
-  onAddSection: (list: TodoList) => Promise<void>;
+  onCreateList: () => void;
+  onDeleteList: (list: TodoList) => void;
+  onAddSection: (list: TodoList) => void;
   onDeleteSection: (list: TodoList, sectionId: string) => Promise<void>;
   onAddTodoItem: (data: Omit<TodoItem, 'id' | 'completed' | 'createdAt'>) => Promise<void>;
   onToggleTodoItem: (item: TodoItem) => Promise<void>;
@@ -61,17 +62,21 @@ function SectionAddForm({
   return (
     <form
       onSubmit={handleSubmit}
-      className="pt-2 border-t border-neutral-200/70 dark:border-white/10 space-y-2"
+      className="pt-3 border-t border-neutral-200/70 dark:border-white/10 space-y-2.5"
     >
-      <div className="flex flex-wrap gap-2">
-        <input
-          type="text"
-          required
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          placeholder="เพิ่มรายการใหม่..."
-          className="flex-1 min-w-[160px] px-3 py-1.5 rounded-xl border border-neutral-300 dark:border-white/15 bg-white/70 dark:bg-white/5 text-sm focus:outline-none focus:border-brand"
-        />
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="flex-1 min-w-[160px]">
+          <GlassInput
+            type="text"
+            size="sm"
+            required
+            value={title}
+            onValueChange={setTitle}
+            placeholder="เพิ่มรายการใหม่..."
+            clearLabel="ล้างรายการ"
+            className="w-full"
+          />
+        </div>
         <GlassButton
           size="sm"
           type="button"
@@ -95,7 +100,7 @@ function SectionAddForm({
       </div>
 
       {showDatePicker && (
-        <div className="p-3 rounded-2xl border border-neutral-200/80 dark:border-white/10 bg-white/70 dark:bg-white/5 flex flex-col items-center gap-2">
+        <div className="p-3 rounded-2xl border border-neutral-200/80 dark:border-white/10 bg-white/60 dark:bg-white/5 flex flex-col items-center gap-2">
           <GlassDateReel
             aria-label="กำหนดวันส่ง"
             mode="date"
@@ -103,23 +108,25 @@ function SectionAddForm({
             onValueChange={(v) => v && setDueDate(v.slice(0, 10))}
           />
           <div className="flex gap-2">
-            <button
+            <GlassButton
+              size="sm"
               type="button"
               onClick={() => {
                 setDueDate('');
                 setShowDatePicker(false);
               }}
-              className="text-xs text-neutral-500 hover:text-brand"
             >
               ล้างวันที่
-            </button>
-            <button
+            </GlassButton>
+            <GlassButton
+              size="sm"
               type="button"
+              material="tinted"
+              className="bg-brand text-white"
               onClick={() => setShowDatePicker(false)}
-              className="text-xs text-brand font-semibold"
             >
               ตกลง
-            </button>
+            </GlassButton>
           </div>
         </div>
       )}
@@ -130,19 +137,17 @@ function SectionAddForm({
           {subjects.map((s) => {
             const active = pickedSubject === s.id;
             return (
-              <button
+              <GlassButton
                 key={s.id}
                 type="button"
-                onClick={() => setPickedSubject(active ? '' : s.id)}
+                size="sm"
+                material={active ? 'tinted' : 'clear'}
                 style={active ? { backgroundColor: s.color || '#FF6411' } : undefined}
-                className={`px-2 py-0.5 rounded-md text-[11px] border transition ${
-                  active
-                    ? 'text-white border-transparent font-semibold'
-                    : 'border-neutral-300 dark:border-white/15 text-neutral-600 dark:text-neutral-300'
-                }`}
+                className={active ? 'text-white' : ''}
+                onClick={() => setPickedSubject(active ? '' : s.id)}
               >
                 {s.name}
-              </button>
+              </GlassButton>
             );
           })}
         </div>
@@ -179,7 +184,7 @@ export function TodoView({
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
       <aside className="lg:col-span-4 space-y-4">
-        <div className="p-4 rounded-2xl border border-neutral-200/80 dark:border-white/10 bg-white/60 dark:bg-neutral-900/50">
+        <GlassCard className="p-4">
           <div className="flex items-center justify-between mb-3">
             <h2 className="font-bold text-base">ลิสต์ทั้งหมด</h2>
             <GlassButton
@@ -224,44 +229,42 @@ export function TodoView({
               })}
             </div>
           )}
-        </div>
+        </GlassCard>
 
-        <div className="p-4 rounded-2xl border border-neutral-200/80 dark:border-white/10 bg-white/60 dark:bg-neutral-900/50">
+        <GlassCard className="p-4">
           <div className="flex items-center justify-between mb-3">
             <h3 className="font-bold text-sm">วิชาของฉัน</h3>
-            <button
-              type="button"
-              onClick={() => onOpenSubjectModal(null)}
-              className="text-xs text-brand font-semibold hover:underline"
-            >
+            <GlassButton size="sm" onClick={() => onOpenSubjectModal(null)}>
               + เพิ่มวิชา
-            </button>
+            </GlassButton>
           </div>
           {subjects.length === 0 ? (
             <p className="text-xs text-neutral-400 text-center py-2">ยังไม่มีรายวิชา</p>
           ) : (
             <div className="flex flex-wrap gap-1.5">
               {subjects.map((s) => (
-                <button
+                <GlassButton
                   key={s.id}
                   type="button"
+                  size="sm"
+                  material="tinted"
                   onClick={() => onOpenSubjectModal(s)}
                   style={{ backgroundColor: s.color || brandColor }}
-                  className="px-2.5 py-1 rounded-lg text-xs text-white font-medium hover:opacity-90"
+                  className="text-white"
                 >
                   <span className="thai-text">{s.name}</span>
-                </button>
+                </GlassButton>
               ))}
             </div>
           )}
-        </div>
+        </GlassCard>
       </aside>
 
       <section className="lg:col-span-8">
         {!activeList ? (
-          <div className="p-10 rounded-2xl border border-dashed border-neutral-300 dark:border-neutral-700 text-center text-sm text-neutral-400">
+          <GlassCard className="p-10 text-center text-sm text-neutral-400">
             เลือกลิสต์ทางด้านซ้าย หรือสร้างลิสต์ใหม่เพื่อเริ่มจดงาน
-          </div>
+          </GlassCard>
         ) : (
           <div>
             <div className="flex flex-wrap items-center justify-between gap-3 pb-3 mb-4 border-b border-neutral-200/80 dark:border-white/10">
@@ -292,39 +295,37 @@ export function TodoView({
 
             {subjects.length > 0 && (
               <div className="flex items-center gap-1.5 flex-wrap mb-4">
-                <button
+                <GlassButton
                   type="button"
+                  size="sm"
+                  material={subjectFilter === 'all' ? 'tinted' : 'clear'}
+                  className={subjectFilter === 'all' ? 'bg-brand text-white' : ''}
                   onClick={() => onFilterSubject('all')}
-                  className={`px-2.5 py-1 rounded-lg text-xs border transition ${
-                    subjectFilter === 'all'
-                      ? 'bg-brand text-white border-brand font-semibold'
-                      : 'border-neutral-200 dark:border-white/15'
-                  }`}
                 >
                   ทุกวิชา
-                </button>
+                </GlassButton>
                 {subjects.map((subj) => {
                   const selected = subjectFilter === subj.id;
                   return (
-                    <button
+                    <GlassButton
                       key={subj.id}
                       type="button"
-                      onClick={() => onFilterSubject(subj.id)}
+                      size="sm"
+                      material={selected ? 'tinted' : 'clear'}
                       style={selected ? { backgroundColor: subj.color || '#FF6411' } : undefined}
-                      className={`px-2.5 py-1 rounded-lg text-xs border transition flex items-center gap-1.5 ${
-                        selected
-                          ? 'text-white border-transparent font-semibold'
-                          : 'border-neutral-200 dark:border-white/15'
-                      }`}
+                      className={selected ? 'text-white' : ''}
+                      onClick={() => onFilterSubject(subj.id)}
                     >
-                      {!selected && (
-                        <span
-                          className="w-2 h-2 rounded-full"
-                          style={{ backgroundColor: subj.color || '#FF6411' }}
-                        />
-                      )}
-                      <span className="thai-text">{subj.name}</span>
-                    </button>
+                      <span className="flex items-center gap-1.5">
+                        {!selected && (
+                          <span
+                            className="w-2 h-2 rounded-full"
+                            style={{ backgroundColor: subj.color || '#FF6411' }}
+                          />
+                        )}
+                        <span className="thai-text">{subj.name}</span>
+                      </span>
+                    </GlassButton>
                   );
                 })}
               </div>
@@ -340,20 +341,16 @@ export function TodoView({
                 });
 
                 return (
-                  <div
-                    key={sec.id}
-                    className="p-4 rounded-2xl border border-neutral-200/80 dark:border-white/10 bg-white/60 dark:bg-neutral-900/50"
-                  >
+                  <GlassCard key={sec.id} className="p-4">
                     <div className="flex items-center justify-between gap-2 pb-2 mb-3 border-b border-neutral-200/70 dark:border-white/10">
                       <h3 className="font-bold text-base thai-truncate">{sec.title}</h3>
                       {(sections.length > 1 || sec.id !== 'general') && (
-                        <button
-                          type="button"
+                        <GlassButton
+                          size="sm"
                           onClick={() => onDeleteSection(activeList, sec.id)}
-                          className="text-xs text-neutral-400 hover:text-brand shrink-0"
                         >
                           ลบหัวข้อ
-                        </button>
+                        </GlassButton>
                       )}
                     </div>
 
@@ -405,13 +402,14 @@ export function TodoView({
                                   )}
                                 </div>
                               </div>
-                              <button
-                                type="button"
+                              <GlassButton
+                                size="sm"
+                                className="w-8 !px-0 shrink-0"
+                                aria-label="ลบรายการ"
                                 onClick={() => onDeleteTodoItem(item.id)}
-                                className="text-neutral-400 hover:text-brand flex items-center shrink-0"
                               >
-                                <span className="material-symbols-outlined text-[18px]">delete</span>
-                              </button>
+                                <span className="material-symbols-outlined text-[16px]">delete</span>
+                              </GlassButton>
                             </div>
                           );
                         })
@@ -425,7 +423,7 @@ export function TodoView({
                       defaultSubjectId={subjectFilter !== 'all' ? subjectFilter : ''}
                       onAdd={onAddTodoItem}
                     />
-                  </div>
+                  </GlassCard>
                 );
               })}
             </div>
