@@ -3,6 +3,8 @@ import {
   GlassButtonGroup,
   GlassButtonGroupItem
 } from '@/components/liquid-glass';
+import { Checkbox } from '@/components/liquid-glass/controls/Checkbox';
+import { GlassSelect } from '@/components/liquid-glass/glass-select';
 import {
   ITEM_TYPE_META,
   getCalendarHeaderTitle,
@@ -11,6 +13,7 @@ import {
   occursOnDate,
   sanitizeUrl
 } from '@/lib/calendar-utils';
+import { DEFAULT_BRAND_COLOR } from '@/lib/config';
 import {
   DAY_NAMES_FULL,
   DAY_NAMES_SHORT,
@@ -71,6 +74,7 @@ export function CalendarSection({
 }: CalendarSectionProps) {
   const todayKey = formatDateKey(new Date());
   const q = searchQuery.trim().toLowerCase();
+  const brandColor = profile.brandColor || DEFAULT_BRAND_COLOR;
 
   const filteredItems = items.filter((item) => {
     if (filterCategory === 'none' && item.categoryId) return false;
@@ -86,11 +90,11 @@ export function CalendarSection({
   });
 
   const getCategory = (id: string) => {
-    if (!id) return { name: '', color: profile.brandColor || '#FF6411' };
+    if (!id) return { name: '', color: brandColor };
     return (
       categories.find((c) => c.id === id) || {
         name: '',
-        color: profile.brandColor || '#FF6411'
+        color: brandColor
       }
     );
   };
@@ -109,6 +113,12 @@ export function CalendarSection({
   const dayPanelItems = getItemsForDate(filteredItems, selectedDate);
   const countdowns = items.filter((i) => i.type === 'countdown');
 
+  const categoryFilterOptions = [
+    { value: 'all', label: 'ทุกหมวดหมู่' },
+    { value: 'none', label: 'ไม่มีหมวดหมู่' },
+    ...categories.map((cat) => ({ value: cat.id, label: cat.name }))
+  ];
+
   const renderMonth = () => {
     const weekStart = profile.weekStart || 0;
     const year = currentMonth.getFullYear();
@@ -121,9 +131,15 @@ export function CalendarSection({
     const cells: Array<{ date: Date; inMonth: boolean }> = [];
     for (let i = 0; i < totalCells; i++) {
       if (i < firstDay) {
-        cells.push({ date: new Date(year, month - 1, prevMonthDays - firstDay + i + 1), inMonth: false });
+        cells.push({
+          date: new Date(year, month - 1, prevMonthDays - firstDay + i + 1),
+          inMonth: false
+        });
       } else if (i >= firstDay + daysInMonth) {
-        cells.push({ date: new Date(year, month + 1, i - firstDay - daysInMonth + 1), inMonth: false });
+        cells.push({
+          date: new Date(year, month + 1, i - firstDay - daysInMonth + 1),
+          inMonth: false
+        });
       } else {
         cells.push({ date: new Date(year, month, i - firstDay + 1), inMonth: true });
       }
@@ -257,12 +273,18 @@ export function CalendarSection({
                 if (id) onMoveItem(id, key);
               }}
               className={`rounded-xl border p-2.5 min-h-[140px] sm:min-h-[340px] flex flex-col gap-2 cursor-pointer transition min-w-0 bg-white/70 dark:bg-neutral-900/60 ${
-                isSelected ? 'border-brand bg-brand/5 dark:bg-brand/10' : 'border-neutral-200/80 dark:border-white/10'
+                isSelected
+                  ? 'border-brand bg-brand/5 dark:bg-brand/10'
+                  : 'border-neutral-200/80 dark:border-white/10'
               }`}
             >
               <div className="flex items-center justify-between pb-1.5 border-b border-neutral-200/80 dark:border-white/10">
                 <div className="flex items-center gap-1">
-                  <span className={`text-xs font-semibold ${d.getDay() === 0 ? 'text-brand' : 'text-neutral-500'}`}>
+                  <span
+                    className={`text-xs font-semibold ${
+                      d.getDay() === 0 ? 'text-brand' : 'text-neutral-500'
+                    }`}
+                  >
                     {DAY_NAMES_SHORT[d.getDay()]}
                   </span>
                   {lunar.isWanPhra && (
@@ -278,7 +300,9 @@ export function CalendarSection({
                 </span>
               </div>
 
-              {holiday && <div className="text-[11px] text-brand font-medium thai-truncate">{holiday}</div>}
+              {holiday && (
+                <div className="text-[11px] text-brand font-medium thai-truncate">{holiday}</div>
+              )}
 
               <div className="flex flex-col gap-1.5 flex-1 min-w-0">
                 {dayItems.map((item) => {
@@ -308,7 +332,9 @@ export function CalendarSection({
                         </div>
                       )}
                       <div className="flex items-center gap-1 min-w-0">
-                        <span className="material-symbols-outlined text-[13px] shrink-0">{meta.icon}</span>
+                        <span className="material-symbols-outlined text-[13px] shrink-0">
+                          {meta.icon}
+                        </span>
                         <span className="font-medium thai-truncate min-w-0 flex-1">{item.title}</span>
                       </div>
                     </div>
@@ -331,7 +357,8 @@ export function CalendarSection({
         <div className="p-4 rounded-2xl border border-neutral-200/80 dark:border-white/10 mb-3 bg-white/70 dark:bg-neutral-900/60">
           <div className="font-bold text-lg">
             {DAY_NAMES_FULL[selectedDateObj.getDay()]}ที่ {selectedDateObj.getDate()}{' '}
-            {THAI_MONTHS[selectedDateObj.getMonth()]} {formatYear(selectedDateObj.getFullYear(), profile.yearFormat)}
+            {THAI_MONTHS[selectedDateObj.getMonth()]}{' '}
+            {formatYear(selectedDateObj.getFullYear(), profile.yearFormat)}
           </div>
           {(selectedLunar || selectedHoliday) && (
             <div className="flex items-center gap-1.5 text-xs text-brand mt-0.5 flex-wrap">
@@ -381,7 +408,9 @@ export function CalendarSection({
           {Array.from({ length: 25 }).map((_, h) => {
             const isEnd = h === 24;
             const hourStr = isEnd ? '00' : String(h).padStart(2, '0');
-            const slotItems = isEnd ? [] : timedItems.filter((i) => i.startTime.startsWith(`${hourStr}:`));
+            const slotItems = isEnd
+              ? []
+              : timedItems.filter((i) => i.startTime.startsWith(`${hourStr}:`));
             return (
               <div
                 key={h}
@@ -402,8 +431,12 @@ export function CalendarSection({
                         className="p-2 rounded-lg text-xs text-white cursor-pointer flex items-center justify-between gap-2"
                       >
                         <div className="flex items-center gap-1.5 min-w-0">
-                          <span className="material-symbols-outlined text-[15px] shrink-0">{meta.icon}</span>
-                          <span className="font-semibold thai-truncate min-w-0 flex-1">{item.title}</span>
+                          <span className="material-symbols-outlined text-[15px] shrink-0">
+                            {meta.icon}
+                          </span>
+                          <span className="font-semibold thai-truncate min-w-0 flex-1">
+                            {item.title}
+                          </span>
                         </div>
                         <span className="opacity-85 shrink-0">
                           {item.endTime
@@ -482,9 +515,18 @@ export function CalendarSection({
   };
 
   const renderAgenda = () => {
-    const sorted = [...filteredItems].sort((a, b) => (a.startDate || '').localeCompare(b.startDate || ''));
+    const sorted = [...filteredItems].sort((a, b) =>
+      (a.startDate || '').localeCompare(b.startDate || '')
+    );
     if (sorted.length === 0) {
-      return <p className="text-sm text-neutral-400 text-center py-12">ไม่พบรายการที่ตรงกับเงื่อนไข</p>;
+      return (
+        <div className="flex min-h-[280px] w-full flex-col items-center justify-center text-center">
+          <span className="material-symbols-outlined text-4xl text-neutral-300 dark:text-neutral-600 mb-2">
+            event_busy
+          </span>
+          <p className="text-sm text-neutral-400">ไม่พบรายการที่ตรงกับเงื่อนไข</p>
+        </div>
+      );
     }
     const grouped = new Map<string, VelaItem[]>();
     for (const item of sorted) {
@@ -544,7 +586,9 @@ export function CalendarSection({
                         </div>
                       </div>
                       {item.priority === 'high' && (
-                        <span className="text-[10px] px-2 py-0.5 rounded bg-brand text-white shrink-0">ด่วน</span>
+                        <span className="text-[10px] px-2 py-0.5 rounded bg-brand text-white shrink-0">
+                          ด่วน
+                        </span>
                       )}
                     </div>
                   );
@@ -561,7 +605,7 @@ export function CalendarSection({
     <div className="space-y-4">
       <section className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <GlassButtonGroup aria-label="เปลี่ยนช่วงเวลา">
+          <GlassButtonGroup aria-label="เปลี่ยนช่วงเวลา" size="lg">
             <GlassButtonGroupItem aria-label="ก่อนหน้า" onClick={onPrevPeriod}>
               <span className="material-symbols-outlined text-[20px]">chevron_left</span>
             </GlassButtonGroupItem>
@@ -574,8 +618,8 @@ export function CalendarSection({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-          <div className="relative flex-1 sm:w-52">
-            <span className="material-symbols-outlined text-[18px] text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2">
+          <div className="relative flex-1 sm:w-48">
+            <span className="material-symbols-outlined text-[18px] text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2">
               search
             </span>
             <input
@@ -583,23 +627,18 @@ export function CalendarSection({
               value={searchQuery}
               onChange={(e) => onChangeSearch(e.target.value)}
               placeholder="ค้นหารายการ..."
-              className="w-full h-10 pl-9 pr-3 rounded-full border border-neutral-200 dark:border-white/15 bg-white/75 dark:bg-neutral-900/70 text-sm focus:outline-none focus:border-brand"
+              className="w-full h-12 pl-10 pr-3 rounded-full border border-neutral-200 dark:border-white/15 bg-white/75 dark:bg-neutral-900/70 text-sm focus:outline-none focus:border-brand"
             />
           </div>
-          <select
+          <GlassSelect
+            className="w-44"
+            placeholder="ทุกหมวดหมู่"
             value={filterCategory}
-            onChange={(e) => onChangeFilterCategory(e.target.value)}
-            className="h-10 px-3 rounded-full border border-neutral-200 dark:border-white/15 bg-white/80 dark:bg-neutral-900/80 text-sm focus:outline-none focus:border-brand"
-          >
-            <option value="all">ทุกหมวดหมู่</option>
-            <option value="none">ไม่มีหมวดหมู่</option>
-            {categories.map((cat) => (
-              <option key={cat.id} value={cat.id}>
-                {cat.name}
-              </option>
-            ))}
-          </select>
+            onValueChange={(v) => onChangeFilterCategory(v || 'all')}
+            options={categoryFilterOptions}
+          />
           <GlassButton
+            size="lg"
             material="tinted"
             className="bg-brand text-white"
             onClick={() => onQuickAdd(selectedDate, 'event')}
@@ -673,8 +712,15 @@ export function CalendarSection({
                 {countdowns.map((cd) => {
                   const todayZero = new Date();
                   todayZero.setHours(0, 0, 0, 0);
-                  const diff = Math.round((parseDateKey(cd.startDate).getTime() - todayZero.getTime()) / 86400000);
-                  const badge = diff > 0 ? `อีก ${diff} วัน` : diff === 0 ? 'วันนี้' : `ผ่านมาแล้ว ${Math.abs(diff)} วัน`;
+                  const diff = Math.round(
+                    (parseDateKey(cd.startDate).getTime() - todayZero.getTime()) / 86400000
+                  );
+                  const badge =
+                    diff > 0
+                      ? `อีก ${diff} วัน`
+                      : diff === 0
+                        ? 'วันนี้'
+                        : `ผ่านมาแล้ว ${Math.abs(diff)} วัน`;
                   return (
                     <div
                       key={cd.id}
@@ -713,12 +759,15 @@ export function CalendarSection({
                       className="p-3 rounded-xl border border-neutral-200/80 dark:border-white/10 hover:border-brand transition flex items-start gap-2.5"
                     >
                       {item.type === 'task' ? (
-                        <input
-                          type="checkbox"
-                          checked={Boolean(item.completed)}
-                          onChange={() => onToggleTask(item)}
-                          className="mt-1 accent-brand w-4 h-4 shrink-0 cursor-pointer"
-                        />
+                        <div className="pt-0.5 shrink-0">
+                          <Checkbox
+                            label=""
+                            size="sm"
+                            color={brandColor}
+                            checked={Boolean(item.completed)}
+                            onChange={() => onToggleTask(item)}
+                          />
+                        </div>
                       ) : (
                         <span
                           className="w-7 h-7 rounded-lg flex items-center justify-center text-white shrink-0 mt-0.5"
