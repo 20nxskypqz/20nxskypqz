@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from 'react';
-import { GlassButton, GlassTabs } from '@/components/liquid-glass';
+import { GlassButton, GlassCard, GlassTabs } from '@/components/liquid-glass';
+import { GlassInput } from '@/components/liquid-glass/glass-input';
+import { toast } from '@/components/liquid-glass/glass-toast';
 import { APP_VERSION } from '@/lib/config';
 import { loginWithEmail, loginWithGoogle, registerWithEmail } from '@/lib/firebase';
 
@@ -30,12 +32,16 @@ export function LoginScreen() {
     try {
       if (mode === 'login') {
         await loginWithEmail(email.trim(), password);
+        toast.success('เข้าสู่ระบบสำเร็จ');
       } else {
         await registerWithEmail(email.trim(), password);
+        toast.success('สร้างบัญชีใหม่สำเร็จ');
       }
     } catch (err: unknown) {
       const code = (err as { code?: string })?.code;
-      setError(mapAuthError(code));
+      const msg = mapAuthError(code);
+      setError(msg);
+      toast.error(msg);
     } finally {
       setBusy(false);
     }
@@ -46,17 +52,20 @@ export function LoginScreen() {
     setBusy(true);
     try {
       await loginWithGoogle();
+      toast.success('เข้าสู่ระบบด้วย Google สำเร็จ');
     } catch (err: unknown) {
       const code = (err as { code?: string })?.code;
-      setError(mapAuthError(code));
+      const msg = mapAuthError(code);
+      setError(msg);
+      toast.error(msg);
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <section className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto app-safe-top">
-      <div className="w-full max-w-md rounded-3xl bg-white/80 dark:bg-neutral-900/80 backdrop-blur-2xl border border-white/70 dark:border-white/15 shadow-2xl overflow-hidden my-auto">
+    <section className="fixed inset-0 z-40 flex items-center justify-center p-4 overflow-y-auto app-safe-top">
+      <GlassCard className="w-full max-w-md rounded-3xl overflow-hidden my-auto p-0">
         <div className="h-2 bg-brand" />
 
         <div className="p-6 sm:p-8">
@@ -118,50 +127,47 @@ export function LoginScreen() {
               <label className="block text-sm font-semibold mb-1.5">
                 อีเมล <span className="text-brand">*</span>
               </label>
-              <div className="relative flex items-center">
-                <span className="material-symbols-outlined text-[19px] text-neutral-500 absolute left-3.5">
-                  person
-                </span>
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="example@gmail.com"
-                  autoComplete="email"
-                  className="w-full h-11 pl-10 pr-4 rounded-2xl bg-white/70 dark:bg-white/5 border border-neutral-300 dark:border-white/15 text-sm focus:outline-none focus:border-brand"
-                />
-              </div>
+              <GlassInput
+                type="email"
+                required
+                value={email}
+                onValueChange={setEmail}
+                placeholder="example@gmail.com"
+                autoComplete="email"
+                clearLabel="ล้างอีเมล"
+                className="w-full"
+                start={<span className="material-symbols-outlined text-[19px]">person</span>}
+              />
             </div>
 
             <div>
               <label className="block text-sm font-semibold mb-1.5">
                 รหัสผ่าน (อย่างน้อย 6 ตัวอักษร) <span className="text-brand">*</span>
               </label>
-              <div className="relative flex items-center">
-                <span className="material-symbols-outlined text-[19px] text-neutral-500 absolute left-3.5">
-                  key
-                </span>
-                <input
-                  type={showPwd ? 'text' : 'password'}
-                  minLength={6}
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="กรอกรหัสผ่าน"
-                  autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                  className="w-full h-11 pl-10 pr-10 rounded-2xl bg-white/70 dark:bg-white/5 border border-neutral-300 dark:border-white/15 text-sm focus:outline-none focus:border-brand"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPwd((v) => !v)}
-                  className="absolute right-3.5 text-neutral-500 hover:text-black dark:hover:text-white flex items-center"
-                >
-                  <span className="material-symbols-outlined text-[20px]">
-                    {showPwd ? 'visibility_off' : 'visibility'}
-                  </span>
-                </button>
-              </div>
+              <GlassInput
+                type={showPwd ? 'text' : 'password'}
+                minLength={6}
+                required
+                value={password}
+                onValueChange={setPassword}
+                placeholder="กรอกรหัสผ่าน"
+                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                clearable={false}
+                className="w-full"
+                start={<span className="material-symbols-outlined text-[19px]">key</span>}
+                end={
+                  <button
+                    type="button"
+                    onClick={() => setShowPwd((v) => !v)}
+                    aria-label="แสดงหรือซ่อนรหัสผ่าน"
+                    className="text-neutral-500 hover:text-black dark:hover:text-white flex items-center"
+                  >
+                    <span className="material-symbols-outlined text-[20px]">
+                      {showPwd ? 'visibility_off' : 'visibility'}
+                    </span>
+                  </button>
+                }
+              />
             </div>
 
             {error && <p className="text-xs text-brand font-medium">{error}</p>}
@@ -181,7 +187,7 @@ export function LoginScreen() {
             </GlassButton>
           </form>
         </div>
-      </div>
+      </GlassCard>
     </section>
   );
 }
