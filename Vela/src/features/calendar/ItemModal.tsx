@@ -1,5 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { GlassButton } from '@/components/liquid-glass';
+import { GlassButton, GlassTabs } from '@/components/liquid-glass';
+import { Checkbox } from '@/components/liquid-glass/controls/Checkbox';
+import { GlassDateReel } from '@/components/liquid-glass/glass-date-reel';
+import { GlassSelect } from '@/components/liquid-glass/glass-select';
 import { REMINDER_PRESETS } from '@/lib/config';
 import { ITEM_TYPE_META, formatReminderLabel, sanitizeUrl } from '@/lib/calendar-utils';
 import type { Category, ItemType, PriorityType, RecurrenceType, VelaItem } from '@/types/vela';
@@ -11,13 +14,28 @@ interface ItemModalProps {
   selectedDate: string;
   categories: Category[];
   defaultReminders: number[];
+  timeFormat: '24' | '12';
+  brandColor: string;
   onClose: () => void;
   onSave: (itemId: string | null, data: Partial<Omit<VelaItem, 'id'>>) => Promise<void>;
   onDelete: (itemId: string) => Promise<void>;
   onCreateCategory: () => Promise<void>;
 }
 
-const TYPES: ItemType[] = ['event', 'task', 'note', 'countdown'];
+const MODAL_TYPES: Array<Exclude<ItemType, 'task'>> = ['event', 'note', 'countdown'];
+
+const RECURRENCE_OPTIONS = [
+  { value: 'none', label: 'ไม่ซ้ำ' },
+  { value: 'daily', label: 'ทุกวัน' },
+  { value: 'weekly', label: 'ทุกสัปดาห์' },
+  { value: 'monthly', label: 'ทุกเดือน' },
+  { value: 'yearly', label: 'ทุกปี' }
+];
+
+const PRIORITY_OPTIONS = [
+  { value: 'normal', label: 'ปกติ' },
+  { value: 'high', label: 'ด่วน' }
+];
 
 export function ItemModal({
   open,
@@ -26,12 +44,14 @@ export function ItemModal({
   selectedDate,
   categories,
   defaultReminders,
+  timeFormat,
+  brandColor,
   onClose,
   onSave,
   onDelete,
   onCreateCategory
 }: ItemModalProps) {
-  const [type, setType] = useState<ItemType>('event');
+  const [type, setType] = useState<Exclude<ItemType, 'task'>>('event');
   const [title, setTitle] = useState('');
   const [allDay, setAllDay] = useState(true);
   const [recurrence, setRecurrence] = useState<RecurrenceType>('none');
@@ -50,7 +70,8 @@ export function ItemModal({
   useEffect(() => {
     if (!open) return;
     if (existing) {
-      setType(existing.type || 'event');
+      const normalizedType = existing.type === 'task' ? 'event' : existing.type || 'event';
+      setType(normalizedType);
       setTitle(existing.title || '');
       setAllDay(Boolean(existing.allDay));
       setRecurrence(existing.recurrence || 'none');
@@ -62,10 +83,13 @@ export function ItemModal({
       setPriority(existing.priority || 'normal');
       setLocation(existing.location || '');
       setLink(existing.link || '');
-      setReminders(Array.isArray(existing.reminders) ? [...existing.reminders] : [...defaultReminders]);
+      setReminders(
+        Array.isArray(existing.reminders) ? [...existing.reminders] : [...defaultReminders]
+      );
       setDetails(existing.details || '');
     } else {
-      setType(presetType);
+      const safePreset = presetType === 'task' ? 'event' : presetType;
+      setType(safePreset);
       setTitle('');
       setAllDay(true);
       setRecurrence('none');
@@ -88,11 +112,17 @@ export function ItemModal({
   const isEvent = type === 'event';
   const isNote = type === 'note';
   const isCountdown = type === 'countdown';
+  const hourCycle: 12 | 24 = timeFormat === '12' ? 12 : 24;
 
   const presetMinutes = REMINDER_PRESETS.map((p) => p.minutes as number);
   const allReminderOptions = [
     ...presetMinutes,
     ...reminders.filter((m) => !presetMinutes.includes(m)).sort((a, b) => a - b)
+  ];
+
+  const categoryOptions = [
+    { value: '__none__', label: 'ไม่มีหมวดหมู่' },
+    ...categories.map((cat) => ({ value: cat.id, label: cat.name }))
   ];
 
   const toggleReminder = (min: number) => {
@@ -108,6 +138,28 @@ export function ItemModal({
       setReminders((prev) => [...prev, val].sort((a, b) => a - b));
     }
     setCustomMin('');
+  };
+
+  const handleStartReelChange = (val: string | null) => {
+    if (!val) return;
+    if (val.includes('T')) {
+      const [d, t] = val.split('T');
+      if (d) setStartDate(d);
+      if (t) setStartTime(t.slice(0, 5));
+    } else {
+      setStartDate(val.slice(0, 10));
+    }
+  };
+
+  const handleEndReelChange = (val: string | null) => {
+    if (!val) return;
+    if (val.includes('T')) {
+      const [d, t] = val.split('T');
+      if (d) setEndDate(d);
+      if (t) setEndTime(t.slice(0, 5));
+    } else {
+      setEndDate(val.slice(0, 10));
+    }
   };
 
   const handleSubmit = async (e: FormEvent) => {
@@ -139,22 +191,20 @@ export function ItemModal({
   };
 
   const titleLabel =
-    type === 'task'
-      ? 'สิ่งที่ต้องทำ'
-      : type === 'note'
-        ? 'หัวข้อโน้ต'
-        : type === 'countdown'
-          ? 'ชื่อวันสำคัญที่นับถอยหลัง'
-          : 'ชื่อกิจกรรม';
+    type === 'note'
+      ? 'หัวข้อโน้ต'
+      : type === 'countdown'
+        ? 'ชื่อวันสำคัญที่นับถอยหลัง'
+        : 'ชื่อกิจกรรม';
 
   const startLabel =
-    type === 'task'
-      ? 'กำหนดส่ง'
-      : type === 'note'
-        ? 'วันที่บันทึก'
-        : type === 'countdown'
-          ? 'วันเป้าหมาย'
-          : 'เริ่ม';
+    type === 'note' ? 'วันที่บันทึก' : type === 'countdown' ? 'วันเป้าหมาย' : 'เริ่ม';
+
+  const reelMode: 'date' | 'datetime' = isNote || allDay ? 'date' : 'datetime';
+  const startReelVal =
+    reelMode === 'datetime' ? `${startDate}T${startTime || '09:00'}` : startDate;
+  const endReelVal =
+    reelMode === 'datetime' ? `${endDate || startDate}T${endTime || '10:00'}` : endDate || startDate;
 
   return (
     <div className="fixed inset-0 z-50 bg-black/45 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
@@ -166,27 +216,24 @@ export function ItemModal({
           </GlassButton>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-3">
-          <div className="grid grid-cols-4 gap-2">
-            {TYPES.map((t) => {
-              const meta = ITEM_TYPE_META[t];
-              const active = type === t;
-              return (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => setType(t)}
-                  className={`py-2 px-1 rounded-2xl text-xs font-medium border flex flex-col items-center gap-1 transition ${
-                    active
-                      ? 'bg-brand text-white border-brand'
-                      : 'border-neutral-300 dark:border-white/15 hover:border-brand'
-                  }`}
-                >
-                  <span className="material-symbols-outlined text-[18px]">{meta.icon}</span>
-                  <span>{meta.label}</span>
-                </button>
-              );
-            })}
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="flex justify-center">
+            <GlassTabs
+              aria-label="ประเภทรายการ"
+              value={type}
+              onValueChange={(v) => {
+                if (v === 'event' || v === 'note' || v === 'countdown') setType(v);
+              }}
+              options={MODAL_TYPES.map((t) => ({
+                value: t,
+                label: ITEM_TYPE_META[t].label,
+                icon: (
+                  <span className="material-symbols-outlined text-[16px]">
+                    {ITEM_TYPE_META[t].icon}
+                  </span>
+                )
+              }))}
+            />
           </div>
 
           <div>
@@ -201,117 +248,89 @@ export function ItemModal({
           </div>
 
           {!isNote && (
-            <div className="flex items-center gap-4">
-              <label className="flex items-center gap-2 text-sm cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={allDay}
-                  onChange={(e) => setAllDay(e.target.checked)}
-                  className="accent-brand w-4 h-4"
-                />
-                <span>ตลอดวัน</span>
-              </label>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <Checkbox
+                label="ตลอดวัน"
+                size="sm"
+                color={brandColor}
+                checked={allDay}
+                onChange={setAllDay}
+              />
               {!isCountdown && (
-                <div className="flex items-center gap-1.5 ml-auto">
-                  <label className="text-xs text-neutral-500">เกิดซ้ำ</label>
-                  <select
-                    value={recurrence}
-                    onChange={(e) => setRecurrence(e.target.value as RecurrenceType)}
-                    className="h-9 px-2.5 rounded-xl border border-neutral-300 dark:border-white/15 bg-white dark:bg-neutral-900 text-xs"
-                  >
-                    <option value="none">ไม่ซ้ำ</option>
-                    <option value="daily">ทุกวัน</option>
-                    <option value="weekly">ทุกสัปดาห์</option>
-                    <option value="monthly">ทุกเดือน</option>
-                    <option value="yearly">ทุกปี</option>
-                  </select>
-                </div>
+                <GlassSelect
+                  className="w-40"
+                  value={recurrence}
+                  onValueChange={(v) => v && setRecurrence(v as RecurrenceType)}
+                  options={RECURRENCE_OPTIONS}
+                />
               )}
             </div>
           )}
 
-          <div className={`grid grid-cols-1 gap-3 ${isEvent ? 'sm:grid-cols-2' : ''}`}>
-            <div>
-              <label className="block text-xs text-neutral-500 mb-1">{startLabel}</label>
-              <div className="flex gap-1.5">
-                <input
-                  type="date"
-                  required
-                  value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
-                  className="w-full px-2.5 py-2 rounded-xl border border-neutral-300 dark:border-white/15 bg-white/70 dark:bg-white/5 text-sm"
+          <div className="space-y-3">
+            <div className="p-3 rounded-2xl border border-neutral-200/80 dark:border-white/10 bg-white/60 dark:bg-white/5">
+              <label className="block text-xs font-semibold text-neutral-500 mb-2">
+                {startLabel}
+              </label>
+              <div className="flex justify-center overflow-x-auto">
+                <GlassDateReel
+                  key={`start_${reelMode}_${existing?.id || 'new'}`}
+                  aria-label={startLabel}
+                  mode={reelMode}
+                  hourCycle={hourCycle}
+                  minuteStep={5}
+                  value={startReelVal}
+                  onValueChange={handleStartReelChange}
                 />
-                {!isNote && !allDay && (
-                  <input
-                    type="time"
-                    value={startTime}
-                    onChange={(e) => setStartTime(e.target.value)}
-                    className="w-28 px-2 py-2 rounded-xl border border-neutral-300 dark:border-white/15 bg-white/70 dark:bg-white/5 text-sm"
-                  />
-                )}
               </div>
             </div>
+
             {isEvent && (
-              <div>
-                <label className="block text-xs text-neutral-500 mb-1">สิ้นสุด</label>
-                <div className="flex gap-1.5">
-                  <input
-                    type="date"
-                    value={endDate}
-                    onChange={(e) => setEndDate(e.target.value)}
-                    className="w-full px-2.5 py-2 rounded-xl border border-neutral-300 dark:border-white/15 bg-white/70 dark:bg-white/5 text-sm"
+              <div className="p-3 rounded-2xl border border-neutral-200/80 dark:border-white/10 bg-white/60 dark:bg-white/5">
+                <label className="block text-xs font-semibold text-neutral-500 mb-2">สิ้นสุด</label>
+                <div className="flex justify-center overflow-x-auto">
+                  <GlassDateReel
+                    key={`end_${reelMode}_${existing?.id || 'new'}`}
+                    aria-label="สิ้นสุด"
+                    mode={reelMode}
+                    hourCycle={hourCycle}
+                    minuteStep={5}
+                    value={endReelVal}
+                    onValueChange={handleEndReelChange}
                   />
-                  {!allDay && (
-                    <input
-                      type="time"
-                      value={endTime}
-                      onChange={(e) => setEndTime(e.target.value)}
-                      className="w-28 px-2 py-2 rounded-xl border border-neutral-300 dark:border-white/15 bg-white/70 dark:bg-white/5 text-sm"
-                    />
-                  )}
                 </div>
               </div>
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs text-neutral-500 mb-1">หมวดหมู่</label>
-              <div className="flex gap-1.5">
-                <select
-                  value={categoryId}
-                  onChange={(e) => setCategoryId(e.target.value)}
-                  className="w-full h-10 px-2.5 rounded-xl border border-neutral-300 dark:border-white/15 bg-white dark:bg-neutral-900 text-sm"
-                >
-                  <option value="">ไม่มีหมวดหมู่</option>
-                  {categories.map((cat) => (
-                    <option key={cat.id} value={cat.id}>
-                      {cat.name}
-                    </option>
-                  ))}
-                </select>
-                <button
-                  type="button"
-                  onClick={onCreateCategory}
-                  className="px-3 rounded-xl border border-neutral-300 dark:border-white/15 text-sm hover:border-brand"
-                >
-                  +
-                </button>
-              </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="flex items-end gap-2">
+              <GlassSelect
+                label="หมวดหมู่"
+                className="flex-1 w-full"
+                value={categoryId || '__none__'}
+                onValueChange={(v) => setCategoryId(!v || v === '__none__' ? '' : v)}
+                options={categoryOptions}
+              />
+              <GlassButton
+                type="button"
+                size="lg"
+                className="w-12 !px-0 shrink-0"
+                aria-label="เพิ่มหมวดหมู่"
+                onClick={onCreateCategory}
+              >
+                <span className="material-symbols-outlined text-[20px]">add</span>
+              </GlassButton>
             </div>
 
             {!isNote && (
-              <div>
-                <label className="block text-xs text-neutral-500 mb-1">ความสำคัญ</label>
-                <select
-                  value={priority}
-                  onChange={(e) => setPriority(e.target.value as PriorityType)}
-                  className="w-full h-10 px-2.5 rounded-xl border border-neutral-300 dark:border-white/15 bg-white dark:bg-neutral-900 text-sm"
-                >
-                  <option value="normal">ปกติ</option>
-                  <option value="high">ด่วน</option>
-                </select>
-              </div>
+              <GlassSelect
+                label="ความสำคัญ"
+                className="w-full"
+                value={priority}
+                onValueChange={(v) => v && setPriority(v as PriorityType)}
+                options={PRIORITY_OPTIONS}
+              />
             )}
           </div>
 
