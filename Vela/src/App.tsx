@@ -1,12 +1,22 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { User } from 'firebase/auth';
-import { GlassButton, GlassTabs } from '@/components/liquid-glass';
+import { GlassButton, GlassSlideToConfirm, GlassTabs } from '@/components/liquid-glass';
+import {
+  GlassDialog,
+  GlassDialogClose,
+  GlassDialogContent,
+  GlassDialogDescription,
+  GlassDialogFooter,
+  GlassDialogTitle
+} from '@/components/liquid-glass/glass-dialog';
 import {
   GlassDropdownMenu,
   GlassDropdownMenuContent,
   GlassDropdownMenuItem,
   GlassDropdownMenuTrigger
 } from '@/components/liquid-glass/glass-dropdown-menu';
+import { GlassInput } from '@/components/liquid-glass/glass-input';
+import { GlassToaster, toast } from '@/components/liquid-glass/glass-toast';
 import { LoginScreen } from '@/features/auth/LoginScreen';
 import { CalendarSection } from '@/features/calendar/CalendarSection';
 import { ItemModal } from '@/features/calendar/ItemModal';
@@ -122,6 +132,19 @@ export default function App() {
   const [subjectName, setSubjectName] = useState('');
   const [subjectColor, setSubjectColor] = useState(DEFAULT_BRAND_COLOR);
 
+  const [categoryModalOpen, setCategoryModalOpen] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState('');
+  const [newCategoryColor, setNewCategoryColor] = useState(DEFAULT_BRAND_COLOR);
+
+  const [todoListModalOpen, setTodoListModalOpen] = useState(false);
+  const [newTodoListName, setNewTodoListName] = useState('');
+  const [newTodoListColor, setNewTodoListColor] = useState(DEFAULT_BRAND_COLOR);
+
+  const [sectionModalList, setSectionModalList] = useState<TodoList | null>(null);
+  const [newSectionTitle, setNewSectionTitle] = useState('');
+
+  const [deletingTodoList, setDeletingTodoList] = useState<TodoList | null>(null);
+
   const notifiedRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
@@ -200,6 +223,9 @@ export default function App() {
               createdAt: Date.now()
             });
           }
+          toast.success('หมดเวลาอ่านหนังสือแล้ว', {
+            description: 'บันทึกเวลาอ่านหนังสือให้เรียบร้อยแล้ว'
+          });
           if ('Notification' in window && Notification.permission === 'granted') {
             new Notification('Vela : หมดเวลาอ่านหนังสือแล้ว', {
               body: 'บันทึกเวลาอ่านหนังสือให้เรียบร้อยแล้ว',
@@ -253,15 +279,18 @@ export default function App() {
     return () => window.clearInterval(id);
   }, [user, items, profile.notificationsEnabled, profile.defaultReminders]);
 
-  const handlePromptCreateCategory = async () => {
-    if (!user) return;
-    const name = prompt('ชื่อหมวดหมู่ใหม่');
-    if (!name || !name.trim()) return;
-    const hex =
-      prompt('โค้ดสี HEX (เช่น #FF6411)', profile.brandColor || DEFAULT_BRAND_COLOR) ||
-      DEFAULT_BRAND_COLOR;
-    const validHex = /^#[0-9A-Fa-f]{6}$/.test(hex.trim()) ? hex.trim() : DEFAULT_BRAND_COLOR;
-    await createCategory(user.uid, name, validHex);
+  const openCategoryModal = () => {
+    setNewCategoryName('');
+    setNewCategoryColor(profile.brandColor || DEFAULT_BRAND_COLOR);
+    setCategoryModalOpen(true);
+  };
+
+  const handleSaveCategory = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!user || !newCategoryName.trim()) return;
+    await createCategory(user.uid, newCategoryName.trim(), newCategoryColor);
+    toast.success('เพิ่มหมวดหมู่แล้ว');
+    setCategoryModalOpen(false);
   };
 
   const openSubjectModal = (subj: Subject | null) => {
@@ -279,7 +308,36 @@ export default function App() {
       color: subjectColor,
       ...(editingSubject ? {} : { createdAt: Date.now() })
     });
+    toast.success(editingSubject ? 'อัปเดตรายวิชาแล้ว' : 'เพิ่มรายวิชาแล้ว');
     setSubjectModalOpen(false);
+  };
+
+  const handleCreateTodoList = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!user || !newTodoListName.trim()) return;
+    const ref = await saveTodoList(user.uid, null, {
+      name: newTodoListName.trim(),
+      color: newTodoListColor,
+      sections: [{ id: 'general', title: 'รายการทั่วไป' }],
+      createdAt: Date.now()
+    });
+    if (ref && 'id' in ref) setSelectedTodoListId(ref.id);
+    toast.success('สร้างลิสต์ใหม่แล้ว');
+    setTodoListModalOpen(false);
+  };
+
+  const handleCreateSection = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!user || !sectionModalList || !newSectionTitle.trim()) return;
+    const existing =
+      Array.isArray(sectionModalList.sections) && sectionModalList.sections.length > 0
+        ? sectionModalList.sections
+        : [{ id: 'general', title: 'รายการทั่วไป' }];
+    await saveTodoList(user.uid, sectionModalList.id, {
+      sections: [...existing, { id: `sec_${Date.now()}`, title: newSectionTitle.trim() }]
+    });
+    toast.success('เพิ่มหัวข้อย่อยแล้ว');
+    setSectionModalList(null);
   };
 
   const handleMoveItem = async (itemId: string, targetDateKey: string) => {
@@ -295,6 +353,7 @@ export default function App() {
       endDate: newEnd,
       updatedAt: Date.now()
     });
+    toast.info('ย้ายวันรายการแล้ว');
   };
 
   const handlePrevPeriod = () => {
@@ -358,6 +417,13 @@ export default function App() {
       <>
         <div className="vela-ambient" aria-hidden="true" />
         <LoginScreen />
+        <GlassToaster
+          side="bottom"
+          align="end"
+          title="การแจ้งเตือน"
+          aria-label="การแจ้งเตือน"
+          labels={{ less: 'ย่อลง', clear: 'ล้างทั้งหมด' }}
+        />
       </>
     );
   }
@@ -486,7 +552,7 @@ export default function App() {
             onMoveItem={handleMoveItem}
           />
         ) : (
-          <main className="p-4 sm:p-5 rounded-3xl border border-white/80 dark:border-white/10 bg-white/70 dark:bg-neutral-900/60 backdrop-blur-xl">
+          <main>
             {view === 'dashboard' && (
               <DashboardView
                 profile={profile}
@@ -555,39 +621,15 @@ export default function App() {
                 subjectFilter={todoSubjectFilter}
                 onSelectList={setSelectedTodoListId}
                 onFilterSubject={setTodoSubjectFilter}
-                onCreateList={async () => {
-                  const name = prompt('ชื่อลิสต์ใหม่ (เช่น การบ้าน, เตรียมสอบ)');
-                  if (!name || !name.trim()) return;
-                  const hex =
-                    prompt('โค้ดสี HEX', profile.brandColor || DEFAULT_BRAND_COLOR) ||
-                    DEFAULT_BRAND_COLOR;
-                  const validHex = /^#[0-9A-Fa-f]{6}$/.test(hex.trim())
-                    ? hex.trim()
-                    : profile.brandColor || DEFAULT_BRAND_COLOR;
-                  const ref = await saveTodoList(user.uid, null, {
-                    name: name.trim(),
-                    color: validHex,
-                    sections: [{ id: 'general', title: 'รายการทั่วไป' }],
-                    createdAt: Date.now()
-                  });
-                  if (ref && 'id' in ref) setSelectedTodoListId(ref.id);
+                onCreateList={() => {
+                  setNewTodoListName('');
+                  setNewTodoListColor(profile.brandColor || DEFAULT_BRAND_COLOR);
+                  setTodoListModalOpen(true);
                 }}
-                onDeleteList={async (list) => {
-                  if (!confirm(`ต้องการลบลิสต์ "${list.name}" หรือไม่?`)) return;
-                  const related = todoItems.filter((t) => t.listId === list.id);
-                  for (const item of related) await removeTodoItem(user.uid, item.id);
-                  await removeTodoList(user.uid, list.id);
-                }}
-                onAddSection={async (list) => {
-                  const title = prompt('ชื่อหัวข้อย่อยใหม่');
-                  if (!title || !title.trim()) return;
-                  const existing =
-                    Array.isArray(list.sections) && list.sections.length > 0
-                      ? list.sections
-                      : [{ id: 'general', title: 'รายการทั่วไป' }];
-                  await saveTodoList(user.uid, list.id, {
-                    sections: [...existing, { id: `sec_${Date.now()}`, title: title.trim() }]
-                  });
+                onDeleteList={(list) => setDeletingTodoList(list)}
+                onAddSection={(list) => {
+                  setNewSectionTitle('');
+                  setSectionModalList(list);
                 }}
                 onDeleteSection={async (list, sectionId) => {
                   const next = (list.sections || []).filter((s) => s.id !== sectionId);
@@ -598,6 +640,7 @@ export default function App() {
                   await saveTodoList(user.uid, list.id, {
                     sections: next.length > 0 ? next : [{ id: 'general', title: 'รายการทั่วไป' }]
                   });
+                  toast.success('ลบหัวข้อย่อยแล้ว');
                 }}
                 onAddTodoItem={async (data) => {
                   await saveTodoItem(user.uid, null, {
@@ -605,12 +648,14 @@ export default function App() {
                     completed: false,
                     createdAt: Date.now()
                   });
+                  toast.success('เพิ่มรายการแล้ว');
                 }}
                 onToggleTodoItem={async (item) => {
                   await saveTodoItem(user.uid, item.id, { completed: !item.completed });
                 }}
                 onDeleteTodoItem={async (id) => {
                   await removeTodoItem(user.uid, id);
+                  toast.success('ลบรายการแล้ว');
                 }}
                 onOpenSubjectModal={openSubjectModal}
               />
@@ -646,10 +691,12 @@ export default function App() {
                     dateKey: formatDateKey(new Date()),
                     createdAt: Date.now()
                   });
+                  toast.success('บันทึกเวลาอ่านหนังสือแล้ว');
                 }}
                 onChangeStatsPeriod={setStudyStatsPeriod}
                 onDeleteLog={async (id) => {
                   await removeStudyLog(user.uid, id);
+                  toast.success('ลบบันทึกเวลาแล้ว');
                 }}
                 onOpenSubjectModal={openSubjectModal}
               />
@@ -674,7 +721,7 @@ export default function App() {
         onDelete={async (id) => {
           await removeItem(user.uid, id);
         }}
-        onCreateCategory={handlePromptCreateCategory}
+        onCreateCategory={openCategoryModal}
       />
 
       <SettingsModal
@@ -690,7 +737,7 @@ export default function App() {
           applyBrandColorToDom(merged.brandColor || DEFAULT_BRAND_COLOR);
           await updateUserProfile(user.uid, next);
         }}
-        onCreateCategory={handlePromptCreateCategory}
+        onCreateCategory={openCategoryModal}
         onDeleteCategory={async (id) => {
           await removeCategory(user.uid, id);
         }}
@@ -699,71 +746,196 @@ export default function App() {
         }}
       />
 
-      {subjectModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/45 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="w-full max-w-sm rounded-3xl bg-white/90 dark:bg-neutral-900/90 backdrop-blur-2xl border border-white/70 dark:border-white/15 p-5 shadow-2xl">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-bold">
-                {editingSubject ? 'แก้ไขรายวิชา' : 'เพิ่มรายวิชา'}
-              </h3>
-              <GlassButton
-                size="sm"
-                className="w-8 !px-0"
-                aria-label="ปิด"
-                onClick={() => setSubjectModalOpen(false)}
-              >
-                <span className="material-symbols-outlined text-[18px]">close</span>
-              </GlassButton>
+      <GlassDialog open={subjectModalOpen} onOpenChange={setSubjectModalOpen}>
+        <GlassDialogContent className="w-[min(24rem,calc(100%-1.5rem))]">
+          <GlassDialogTitle>{editingSubject ? 'แก้ไขรายวิชา' : 'เพิ่มรายวิชา'}</GlassDialogTitle>
+          <form onSubmit={handleSaveSubject} className="space-y-4">
+            <div>
+              <label className="block text-xs text-neutral-500 mb-1.5">ชื่อวิชา</label>
+              <GlassInput
+                type="text"
+                required
+                value={subjectName}
+                onValueChange={setSubjectName}
+                placeholder="เช่น คณิตศาสตร์, ฟิสิกส์"
+                clearLabel="ล้างชื่อวิชา"
+                className="w-full"
+              />
             </div>
-            <form onSubmit={handleSaveSubject} className="space-y-3">
-              <div>
-                <label className="block text-xs text-neutral-500 mb-1">ชื่อวิชา</label>
-                <input
-                  type="text"
-                  required
-                  value={subjectName}
-                  onChange={(e) => setSubjectName(e.target.value)}
-                  placeholder="เช่น คณิตศาสตร์, ฟิสิกส์"
-                  className="w-full px-3 py-2 rounded-xl border border-neutral-300 dark:border-white/15 bg-white/70 dark:bg-white/5 text-sm"
-                />
+            <div>
+              <label className="block text-xs text-neutral-500 mb-1.5">สีประจำวิชา</label>
+              <input
+                type="color"
+                value={subjectColor}
+                onChange={(e) => setSubjectColor(e.target.value)}
+                className="w-full h-10 rounded-full border border-neutral-300 dark:border-white/15 bg-transparent p-1 cursor-pointer"
+              />
+            </div>
+            {editingSubject && (
+              <div className="pt-2 border-t border-neutral-200/70 dark:border-white/10">
+                <GlassSlideToConfirm
+                  size="sm"
+                  fillClassName="bg-red-500 text-white"
+                  pendingLabel="กำลังลบ..."
+                  successLabel="ลบแล้ว"
+                  onConfirm={async () => {
+                    await removeSubject(user.uid, editingSubject.id);
+                    toast.success('ลบรายวิชาแล้ว');
+                    setSubjectModalOpen(false);
+                  }}
+                >
+                  เลื่อนเพื่อลบรายวิชานี้
+                </GlassSlideToConfirm>
               </div>
-              <div>
-                <label className="block text-xs text-neutral-500 mb-1">สีประจำวิชา</label>
-                <input
-                  type="color"
-                  value={subjectColor}
-                  onChange={(e) => setSubjectColor(e.target.value)}
-                  className="w-full h-10 rounded-xl border border-neutral-300 dark:border-white/15 bg-transparent p-1 cursor-pointer"
-                />
-              </div>
-              <div className="flex items-center justify-between pt-2">
-                {editingSubject ? (
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      await removeSubject(user.uid, editingSubject.id);
-                      setSubjectModalOpen(false);
-                    }}
-                    className="px-4 h-10 rounded-full text-sm text-brand border border-brand/40"
-                  >
-                    ลบวิชา
-                  </button>
-                ) : (
-                  <span />
-                )}
-                <div className="flex gap-2">
-                  <GlassButton type="button" onClick={() => setSubjectModalOpen(false)}>
-                    ยกเลิก
-                  </GlassButton>
-                  <GlassButton type="submit" material="tinted" className="bg-brand text-white">
-                    บันทึก
-                  </GlassButton>
-                </div>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+            )}
+            <GlassDialogFooter>
+              <GlassDialogClose>ยกเลิก</GlassDialogClose>
+              <GlassButton type="submit" size="lg" material="tinted" className="bg-brand text-white">
+                บันทึก
+              </GlassButton>
+            </GlassDialogFooter>
+          </form>
+        </GlassDialogContent>
+      </GlassDialog>
+
+      <GlassDialog open={categoryModalOpen} onOpenChange={setCategoryModalOpen}>
+        <GlassDialogContent className="w-[min(24rem,calc(100%-1.5rem))]">
+          <GlassDialogTitle>เพิ่มหมวดหมู่ใหม่</GlassDialogTitle>
+          <form onSubmit={handleSaveCategory} className="space-y-4">
+            <div>
+              <label className="block text-xs text-neutral-500 mb-1.5">ชื่อหมวดหมู่</label>
+              <GlassInput
+                type="text"
+                required
+                value={newCategoryName}
+                onValueChange={setNewCategoryName}
+                placeholder="เช่น การเรียน, ส่วนตัว"
+                clearLabel="ล้างชื่อหมวดหมู่"
+                className="w-full"
+              />
+            </div>
+            <div>
+              <label className="block text-xs text-neutral-500 mb-1.5">สีหมวดหมู่</label>
+              <input
+                type="color"
+                value={newCategoryColor}
+                onChange={(e) => setNewCategoryColor(e.target.value)}
+                className="w-full h-10 rounded-full border border-neutral-300 dark:border-white/15 bg-transparent p-1 cursor-pointer"
+              />
+            </div>
+            <GlassDialogFooter>
+              <GlassDialogClose>ยกเลิก</GlassDialogClose>
+              <GlassButton type="submit" size="lg" material="tinted" className="bg-brand text-white">
+                เพิ่มหมวดหมู่
+              </GlassButton>
+            </GlassDialogFooter>
+          </form>
+        </GlassDialogContent>
+      </GlassDialog>
+
+      <GlassDialog open={todoListModalOpen} onOpenChange={setTodoListModalOpen}>
+        <GlassDialogContent className="w-[min(24rem,calc(100%-1.5rem))]">
+          <GlassDialogTitle>สร้างลิสต์ใหม่</GlassDialogTitle>
+          <form onSubmit={handleCreateTodoList} className="space-y-4">
+            <div>
+              <label className="block text-xs text-neutral-500 mb-1.5">ชื่อลิสต์</label>
+              <GlassInput
+                type="text"
+                required
+                value={newTodoListName}
+                onValueChange={setNewTodoListName}
+                placeholder="เช่น การบ้าน, เตรียมสอบ"
+                clearLabel="ล้างชื่อลิสต์"
+                className="w-full"
+              />
+            </div>
+            <div>
+              <label className="block text-xs text-neutral-500 mb-1.5">สีประจำลิสต์</label>
+              <input
+                type="color"
+                value={newTodoListColor}
+                onChange={(e) => setNewTodoListColor(e.target.value)}
+                className="w-full h-10 rounded-full border border-neutral-300 dark:border-white/15 bg-transparent p-1 cursor-pointer"
+              />
+            </div>
+            <GlassDialogFooter>
+              <GlassDialogClose>ยกเลิก</GlassDialogClose>
+              <GlassButton type="submit" size="lg" material="tinted" className="bg-brand text-white">
+                สร้างลิสต์
+              </GlassButton>
+            </GlassDialogFooter>
+          </form>
+        </GlassDialogContent>
+      </GlassDialog>
+
+      <GlassDialog
+        open={Boolean(sectionModalList)}
+        onOpenChange={(next) => !next && setSectionModalList(null)}
+      >
+        <GlassDialogContent className="w-[min(24rem,calc(100%-1.5rem))]">
+          <GlassDialogTitle>เพิ่มหัวข้อย่อย</GlassDialogTitle>
+          <form onSubmit={handleCreateSection} className="space-y-4">
+            <div>
+              <label className="block text-xs text-neutral-500 mb-1.5">ชื่อหัวข้อย่อยใหม่</label>
+              <GlassInput
+                type="text"
+                required
+                value={newSectionTitle}
+                onValueChange={setNewSectionTitle}
+                placeholder="เช่น สัปดาห์นี้, งานกลุ่ม"
+                clearLabel="ล้างชื่อหัวข้อ"
+                className="w-full"
+              />
+            </div>
+            <GlassDialogFooter>
+              <GlassDialogClose>ยกเลิก</GlassDialogClose>
+              <GlassButton type="submit" size="lg" material="tinted" className="bg-brand text-white">
+                เพิ่มหัวข้อ
+              </GlassButton>
+            </GlassDialogFooter>
+          </form>
+        </GlassDialogContent>
+      </GlassDialog>
+
+      <GlassDialog
+        alert
+        open={Boolean(deletingTodoList)}
+        onOpenChange={(next) => !next && setDeletingTodoList(null)}
+      >
+        <GlassDialogContent>
+          <GlassDialogTitle>
+            ลบลิสต์ &ldquo;{deletingTodoList?.name}&rdquo;?
+          </GlassDialogTitle>
+          <GlassDialogDescription>
+            รายการทั้งหมดในลิสต์นี้จะถูกลบถาวรและไม่สามารถกู้คืนได้
+          </GlassDialogDescription>
+          <GlassDialogFooter>
+            <GlassDialogClose>ยกเลิก</GlassDialogClose>
+            <GlassDialogClose
+              variant="destructive"
+              onClick={async () => {
+                if (!deletingTodoList) return;
+                const list = deletingTodoList;
+                setDeletingTodoList(null);
+                const related = todoItems.filter((t) => t.listId === list.id);
+                for (const item of related) await removeTodoItem(user.uid, item.id);
+                await removeTodoList(user.uid, list.id);
+                toast.success('ลบลิสต์แล้ว');
+              }}
+            >
+              ลบลิสต์
+            </GlassDialogClose>
+          </GlassDialogFooter>
+        </GlassDialogContent>
+      </GlassDialog>
+
+      <GlassToaster
+        side="bottom"
+        align="end"
+        title="การแจ้งเตือน"
+        aria-label="การแจ้งเตือน"
+        labels={{ less: 'ย่อลง', clear: 'ล้างทั้งหมด' }}
+      />
     </>
   );
 }
