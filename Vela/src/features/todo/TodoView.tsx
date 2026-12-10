@@ -1,6 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import { GlassButton } from '@/components/liquid-glass';
-import { THAI_MONTHS, parseDateKey } from '@/lib/thai-calendar';
+import { Checkbox } from '@/components/liquid-glass/controls/Checkbox';
+import { GlassDateReel } from '@/components/liquid-glass/glass-date-reel';
+import { DEFAULT_BRAND_COLOR } from '@/lib/config';
+import { THAI_MONTHS, formatDateKey, parseDateKey } from '@/lib/thai-calendar';
 import type { Subject, TodoItem, TodoList, UserProfile } from '@/types/vela';
 
 interface TodoViewProps {
@@ -37,6 +40,7 @@ function SectionAddForm({
 }) {
   const [title, setTitle] = useState('');
   const [dueDate, setDueDate] = useState('');
+  const [showDatePicker, setShowDatePicker] = useState(false);
   const [pickedSubject, setPickedSubject] = useState(defaultSubjectId);
 
   const handleSubmit = async (e: FormEvent) => {
@@ -51,29 +55,74 @@ function SectionAddForm({
     });
     setTitle('');
     setDueDate('');
+    setShowDatePicker(false);
   };
 
   return (
-    <form onSubmit={handleSubmit} className="pt-2 border-t border-neutral-200/70 dark:border-white/10 space-y-2">
-      <div className="flex gap-2">
+    <form
+      onSubmit={handleSubmit}
+      className="pt-2 border-t border-neutral-200/70 dark:border-white/10 space-y-2"
+    >
+      <div className="flex flex-wrap gap-2">
         <input
           type="text"
           required
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           placeholder="เพิ่มรายการใหม่..."
-          className="flex-1 px-3 py-1.5 rounded-xl border border-neutral-300 dark:border-white/15 bg-white/70 dark:bg-white/5 text-sm focus:outline-none focus:border-brand"
+          className="flex-1 min-w-[160px] px-3 py-1.5 rounded-xl border border-neutral-300 dark:border-white/15 bg-white/70 dark:bg-white/5 text-sm focus:outline-none focus:border-brand"
         />
-        <input
-          type="date"
-          value={dueDate}
-          onChange={(e) => setDueDate(e.target.value)}
-          className="w-32 px-2 py-1.5 rounded-xl border border-neutral-300 dark:border-white/15 bg-white/70 dark:bg-white/5 text-xs"
-        />
+        <GlassButton
+          size="sm"
+          type="button"
+          onClick={() => {
+            if (!dueDate) setDueDate(formatDateKey(new Date()));
+            setShowDatePicker((v) => !v);
+          }}
+        >
+          <span className="flex items-center gap-1">
+            <span className="material-symbols-outlined text-[15px]">calendar_today</span>
+            <span>
+              {dueDate
+                ? `${parseDateKey(dueDate).getDate()} ${THAI_MONTHS[parseDateKey(dueDate).getMonth()]}`
+                : 'กำหนดวัน'}
+            </span>
+          </span>
+        </GlassButton>
         <GlassButton size="sm" type="submit" material="tinted" className="bg-brand text-white">
           เพิ่ม
         </GlassButton>
       </div>
+
+      {showDatePicker && (
+        <div className="p-3 rounded-2xl border border-neutral-200/80 dark:border-white/10 bg-white/70 dark:bg-white/5 flex flex-col items-center gap-2">
+          <GlassDateReel
+            aria-label="กำหนดวันส่ง"
+            mode="date"
+            value={dueDate || formatDateKey(new Date())}
+            onValueChange={(v) => v && setDueDate(v.slice(0, 10))}
+          />
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setDueDate('');
+                setShowDatePicker(false);
+              }}
+              className="text-xs text-neutral-500 hover:text-brand"
+            >
+              ล้างวันที่
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowDatePicker(false)}
+              className="text-xs text-brand font-semibold"
+            >
+              ตกลง
+            </button>
+          </div>
+        </div>
+      )}
 
       {subjects.length > 0 && (
         <div className="flex items-center gap-1.5 flex-wrap">
@@ -120,6 +169,7 @@ export function TodoView({
   onDeleteTodoItem,
   onOpenSubjectModal
 }: TodoViewProps) {
+  const brandColor = profile.brandColor || DEFAULT_BRAND_COLOR;
   const activeList = todoLists.find((l) => l.id === selectedListId) || todoLists[0] || null;
   const sections =
     activeList && Array.isArray(activeList.sections) && activeList.sections.length > 0
@@ -132,7 +182,12 @@ export function TodoView({
         <div className="p-4 rounded-2xl border border-neutral-200/80 dark:border-white/10 bg-white/60 dark:bg-neutral-900/50">
           <div className="flex items-center justify-between mb-3">
             <h2 className="font-bold text-base">ลิสต์ทั้งหมด</h2>
-            <GlassButton size="sm" material="tinted" className="bg-brand text-white" onClick={onCreateList}>
+            <GlassButton
+              size="sm"
+              material="tinted"
+              className="bg-brand text-white"
+              onClick={onCreateList}
+            >
               + สร้างลิสต์
             </GlassButton>
           </div>
@@ -159,7 +214,7 @@ export function TodoView({
                     <div className="flex items-center gap-2 min-w-0">
                       <span
                         className="w-3 h-3 rounded-full shrink-0"
-                        style={{ backgroundColor: list.color || profile.brandColor }}
+                        style={{ backgroundColor: list.color || brandColor }}
                       />
                       <span className="text-sm thai-truncate min-w-0 flex-1">{list.name}</span>
                     </div>
@@ -191,7 +246,7 @@ export function TodoView({
                   key={s.id}
                   type="button"
                   onClick={() => onOpenSubjectModal(s)}
-                  style={{ backgroundColor: s.color || profile.brandColor }}
+                  style={{ backgroundColor: s.color || brandColor }}
                   className="px-2.5 py-1 rounded-lg text-xs text-white font-medium hover:opacity-90"
                 >
                   <span className="thai-text">{s.name}</span>
@@ -213,7 +268,7 @@ export function TodoView({
               <div className="flex items-center gap-2.5 min-w-0">
                 <span
                   className="w-4 h-4 rounded-full shrink-0"
-                  style={{ backgroundColor: activeList.color || profile.brandColor }}
+                  style={{ backgroundColor: activeList.color || brandColor }}
                 />
                 <h2 className="text-2xl font-bold thai-truncate">{activeList.name}</h2>
               </div>
@@ -314,11 +369,13 @@ export function TodoView({
                               className="p-2.5 rounded-xl border border-neutral-200/80 dark:border-white/10 flex items-center justify-between gap-2"
                             >
                               <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                                <input
-                                  type="checkbox"
+                                <Checkbox
+                                  label=""
+                                  size="sm"
+                                  shape="circle"
+                                  color={activeList.color || brandColor}
                                   checked={Boolean(item.completed)}
                                   onChange={() => onToggleTodoItem(item)}
-                                  className="accent-brand w-4 h-4 shrink-0 cursor-pointer"
                                 />
                                 <div className="min-w-0 flex-1">
                                   <div
