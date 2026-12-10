@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { GlassButton, GlassCard } from '@/components/liquid-glass';
+import { GlassButton, GlassCard, GlassTabs } from '@/components/liquid-glass';
 import { formatDurationClock, formatDurationThai } from '@/lib/calendar-utils';
 import { THAI_MONTHS, formatDateKey, parseDateKey, shiftDateKey } from '@/lib/thai-calendar';
 import type { StudyLog, Subject, UserProfile } from '@/types/vela';
@@ -74,31 +74,28 @@ export function StudyTimerView({
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
       <section className="lg:col-span-6 p-5 rounded-3xl border border-neutral-200/80 dark:border-white/10 bg-white/60 dark:bg-neutral-900/50 flex flex-col gap-4">
-        <div className="grid grid-cols-2 p-1 rounded-full bg-neutral-200/70 dark:bg-white/10">
-          <button
-            type="button"
-            disabled={timer.running}
-            onClick={() => onSetMode('stopwatch')}
-            className={`py-2 rounded-full text-sm font-semibold transition ${
-              timer.mode === 'stopwatch'
-                ? 'bg-brand text-white shadow-sm'
-                : 'text-neutral-600 dark:text-neutral-300'
-            }`}
-          >
-            จับเวลาเดินหน้า
-          </button>
-          <button
-            type="button"
-            disabled={timer.running}
-            onClick={() => onSetMode('countdown')}
-            className={`py-2 rounded-full text-sm font-semibold transition ${
-              timer.mode === 'countdown'
-                ? 'bg-brand text-white shadow-sm'
-                : 'text-neutral-600 dark:text-neutral-300'
-            }`}
-          >
-            นับเวลาถอยหลัง
-          </button>
+        <div className="flex justify-center">
+          <GlassTabs
+            aria-label="โหมดจับเวลา"
+            value={timer.mode}
+            onValueChange={(v) => {
+              if (!timer.running && (v === 'stopwatch' || v === 'countdown')) {
+                onSetMode(v);
+              }
+            }}
+            options={[
+              {
+                value: 'stopwatch',
+                label: 'จับเวลาเดินหน้า',
+                icon: <span className="material-symbols-outlined text-[16px]">timer</span>
+              },
+              {
+                value: 'countdown',
+                label: 'นับเวลาถอยหลัง',
+                icon: <span className="material-symbols-outlined text-[16px]">hourglass_top</span>
+              }
+            ]}
+          />
         </div>
 
         <div>
@@ -228,30 +225,21 @@ export function StudyTimerView({
 
       <section className="lg:col-span-6 space-y-4">
         <div className="p-5 rounded-3xl border border-neutral-200/80 dark:border-white/10 bg-white/60 dark:bg-neutral-900/50">
-          <div className="flex items-center justify-between gap-2 mb-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
             <h3 className="font-bold text-base">สถิติเวลาอ่านหนังสือ</h3>
-            <div className="flex gap-1">
-              {(
-                [
-                  { id: 'today', label: 'วันนี้' },
-                  { id: 'week', label: '7 วัน' },
-                  { id: 'all', label: 'ทั้งหมด' }
-                ] as const
-              ).map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => onChangeStatsPeriod(p.id)}
-                  className={`px-2.5 py-1 rounded-lg text-xs border ${
-                    statsPeriod === p.id
-                      ? 'bg-brand text-white border-brand font-semibold'
-                      : 'border-neutral-200 dark:border-white/15'
-                  }`}
-                >
-                  {p.label}
-                </button>
-              ))}
-            </div>
+            <GlassTabs
+              aria-label="ช่วงเวลาสถิติ"
+              size="sm"
+              value={statsPeriod}
+              onValueChange={(v) => {
+                if (v === 'today' || v === 'week' || v === 'all') onChangeStatsPeriod(v);
+              }}
+              options={[
+                { value: 'today', label: 'วันนี้' },
+                { value: 'week', label: '7 วัน' },
+                { value: 'all', label: 'ทั้งหมด' }
+              ]}
+            />
           </div>
 
           <div className="p-3.5 rounded-xl bg-neutral-100/80 dark:bg-white/5 mb-4 flex items-center justify-between">
