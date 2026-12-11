@@ -1,4 +1,5 @@
-import { GlassBadge, GlassButton, GlassCard } from '@/components/liquid-glass';
+import { VelaCard } from "@/components/VelaCard";
+import { GlassBadge, GlassButton } from '@/components/liquid-glass';
 import {
   ITEM_TYPE_META,
   getCountdownBreakdown,
@@ -89,18 +90,18 @@ export function DashboardView({
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {stats.map((st) => (
-          <GlassCard key={st.label} className="p-4 flex items-center justify-between">
+          <VelaCard key={st.label} className="p-4 flex items-center justify-between">
             <div>
               <div className="text-xs text-neutral-500 dark:text-neutral-400">{st.label}</div>
               <div className="text-2xl font-bold mt-0.5">{st.value}</div>
             </div>
             <span className="material-symbols-outlined text-2xl text-brand">{st.icon}</span>
-          </GlassCard>
+          </VelaCard>
         ))}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <GlassCard className="p-4">
+        <VelaCard className="p-4">
           <div className="flex items-center justify-between mb-3">
             <h3 className="font-bold text-base">กิจกรรมและงานวันนี้</h3>
             <GlassButton size="sm" onClick={() => onQuickAdd(todayKey, 'event')}>
@@ -149,9 +150,9 @@ export function DashboardView({
               })}
             </div>
           )}
-        </GlassCard>
+        </VelaCard>
 
-        <GlassCard className="p-4">
+        <VelaCard className="p-4">
           <h3 className="font-bold text-base mb-3">ตารางเรียนวันนี้</h3>
           {todayClasses.length === 0 ? (
             <p className="text-sm text-neutral-400 py-5 text-center">ไม่มีคาบเรียนในวันนี้</p>
@@ -192,9 +193,9 @@ export function DashboardView({
               })}
             </div>
           )}
-        </GlassCard>
+        </VelaCard>
 
-        <GlassCard className="p-4">
+        <VelaCard className="p-4">
           <h3 className="font-bold text-base mb-3">แผนในอีก 7 วันข้างหน้า</h3>
           {weekItems.length === 0 ? (
             <p className="text-sm text-neutral-400 py-5 text-center">สัปดาห์นี้ยังว่างอยู่</p>
@@ -223,9 +224,9 @@ export function DashboardView({
               })}
             </div>
           )}
-        </GlassCard>
+        </VelaCard>
 
-        <GlassCard className="p-4">
+        <VelaCard className="p-4">
           <div className="flex items-center justify-between mb-3">
             <h3 className="font-bold text-base">นับถอยหลังวันสำคัญ</h3>
             <GlassButton size="sm" onClick={() => onQuickAdd(todayKey, 'countdown')}>
@@ -277,7 +278,7 @@ export function DashboardView({
               })}
             </div>
           )}
-        </GlassCard>
+        </VelaCard>
       </div>
     </div>
   );

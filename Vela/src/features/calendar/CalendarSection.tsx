@@ -1,9 +1,9 @@
+import { VelaCard } from "@/components/VelaCard";
 import {
   GlassBadge,
   GlassButton,
   GlassButtonGroup,
-  GlassButtonGroupItem,
-  GlassCard
+  GlassButtonGroupItem
 } from '@/components/liquid-glass';
 import { Checkbox } from '@/components/liquid-glass/controls/Checkbox';
 import { GlassSelect } from '@/components/liquid-glass/glass-select';
@@ -641,15 +641,15 @@ export function CalendarSection({
       </section>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <GlassCard className="lg:col-span-8 p-3 sm:p-4 rounded-3xl">
+        <VelaCard className="lg:col-span-8 p-3 sm:p-4 rounded-3xl">
           {view === 'month' && renderMonth()}
           {view === 'week' && renderWeek()}
           {view === 'day' && renderDay()}
           {view === 'year' && renderYear()}
           {view === 'agenda' && renderAgenda()}
-        </GlassCard>
+        </VelaCard>
 
-        <GlassCard className="lg:col-span-4 p-4 rounded-3xl flex flex-col gap-4 h-fit">
+        <VelaCard className="lg:col-span-4 p-4 rounded-3xl flex flex-col gap-4 h-fit">
           <div className="flex items-start justify-between gap-2 pb-3 border-b border-neutral-200/80 dark:border-white/10">
             <div>
               <h3 className="text-lg font-bold">
@@ -824,7 +824,7 @@ export function CalendarSection({
               </div>
             )}
           </div>
-        </GlassCard>
+        </VelaCard>
       </div>
     </div>
   );

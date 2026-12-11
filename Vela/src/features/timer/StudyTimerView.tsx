@@ -1,5 +1,6 @@
+import { VelaCard } from "@/components/VelaCard";
 import { useState } from 'react';
-import { GlassBadge, GlassButton, GlassCard, GlassTabs } from '@/components/liquid-glass';
+import { GlassBadge, GlassButton, GlassTabs } from '@/components/liquid-glass';
 import { GlassInput } from '@/components/liquid-glass/glass-input';
 import { formatDurationClock, formatDurationThai } from '@/lib/calendar-utils';
 import { THAI_MONTHS, formatDateKey, parseDateKey, shiftDateKey } from '@/lib/thai-calendar';
@@ -74,7 +75,7 @@ export function StudyTimerView({
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-      <GlassCard className="lg:col-span-6 p-5 rounded-3xl flex flex-col gap-4">
+      <VelaCard className="lg:col-span-6 p-5 rounded-3xl flex flex-col gap-4">
         <div className="flex justify-center">
           <GlassTabs
             aria-label="โหมดจับเวลา"
@@ -178,7 +179,7 @@ export function StudyTimerView({
           </div>
         )}
 
-        <GlassCard className="relative py-8 text-center">
+        <VelaCard className="relative py-8 text-center">
           {timer.running && (
             <GlassBadge
               className="absolute -top-2.5 right-4 w-24 bg-brand text-white"
@@ -193,7 +194,7 @@ export function StudyTimerView({
           <div className="text-5xl sm:text-6xl font-bold tracking-wider tabular-nums">
             {formatDurationClock(displaySec)}
           </div>
-        </GlassCard>
+        </VelaCard>
 
         <div className="grid grid-cols-3 gap-2">
           <GlassButton
@@ -227,10 +228,10 @@ export function StudyTimerView({
             </span>
           </GlassButton>
         )}
-      </GlassCard>
+      </VelaCard>
 
       <section className="lg:col-span-6 space-y-4">
-        <GlassCard className="p-5 rounded-3xl">
+        <VelaCard className="p-5 rounded-3xl">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
             <h3 className="font-bold text-base">สถิติเวลาอ่านหนังสือ</h3>
             <GlassTabs
@@ -281,9 +282,9 @@ export function StudyTimerView({
               })}
             </div>
           )}
-        </GlassCard>
+        </VelaCard>
 
-        <GlassCard className="p-5 rounded-3xl">
+        <VelaCard className="p-5 rounded-3xl">
           <h3 className="font-bold text-base mb-3">บันทึกเวลาล่าสุด</h3>
           {studyLogs.length === 0 ? (
             <p className="text-xs text-neutral-400 text-center py-4">ยังไม่มีบันทึกการอ่านหนังสือ</p>
@@ -330,7 +331,7 @@ export function StudyTimerView({
               })}
             </div>
           )}
-        </GlassCard>
+        </VelaCard>
       </section>
     </div>
   );

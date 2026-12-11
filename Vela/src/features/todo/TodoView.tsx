@@ -1,5 +1,6 @@
+import { VelaCard } from "@/components/VelaCard";
 import { useState, type FormEvent } from 'react';
-import { GlassButton, GlassCard } from '@/components/liquid-glass';
+import { GlassButton } from '@/components/liquid-glass';
 import { Checkbox } from '@/components/liquid-glass/controls/Checkbox';
 import { GlassDateReel } from '@/components/liquid-glass/glass-date-reel';
 import { GlassInput } from '@/components/liquid-glass/glass-input';
@@ -184,7 +185,7 @@ export function TodoView({
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
       <aside className="lg:col-span-4 space-y-4">
-        <GlassCard className="p-4">
+        <VelaCard className="p-4">
           <div className="flex items-center justify-between mb-3">
             <h2 className="font-bold text-base">ลิสต์ทั้งหมด</h2>
             <GlassButton
@@ -229,9 +230,9 @@ export function TodoView({
               })}
             </div>
           )}
-        </GlassCard>
+        </VelaCard>
 
-        <GlassCard className="p-4">
+        <VelaCard className="p-4">
           <div className="flex items-center justify-between mb-3">
             <h3 className="font-bold text-sm">วิชาของฉัน</h3>
             <GlassButton size="sm" onClick={() => onOpenSubjectModal(null)}>
@@ -257,14 +258,14 @@ export function TodoView({
               ))}
             </div>
           )}
-        </GlassCard>
+        </VelaCard>
       </aside>
 
       <section className="lg:col-span-8">
         {!activeList ? (
-          <GlassCard className="p-10 text-center text-sm text-neutral-400">
+          <VelaCard className="p-10 text-center text-sm text-neutral-400">
             เลือกลิสต์ทางด้านซ้าย หรือสร้างลิสต์ใหม่เพื่อเริ่มจดงาน
-          </GlassCard>
+          </VelaCard>
         ) : (
           <div>
             <div className="flex flex-wrap items-center justify-between gap-3 pb-3 mb-4 border-b border-neutral-200/80 dark:border-white/10">
@@ -341,7 +342,7 @@ export function TodoView({
                 });
 
                 return (
-                  <GlassCard key={sec.id} className="p-4">
+                  <VelaCard key={sec.id} className="p-4">
                     <div className="flex items-center justify-between gap-2 pb-2 mb-3 border-b border-neutral-200/70 dark:border-white/10">
                       <h3 className="font-bold text-base thai-truncate">{sec.title}</h3>
                       {(sections.length > 1 || sec.id !== 'general') && (
@@ -423,7 +424,7 @@ export function TodoView({
                       defaultSubjectId={subjectFilter !== 'all' ? subjectFilter : ''}
                       onAdd={onAddTodoItem}
                     />
-                  </GlassCard>
+                  </VelaCard>
                 );
               })}
             </div>

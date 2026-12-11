@@ -1,5 +1,6 @@
+import { VelaCard } from "@/components/VelaCard";
 import { useEffect, useState, type FormEvent } from 'react';
-import { GlassButton, GlassCard, GlassSlideToConfirm } from '@/components/liquid-glass';
+import { GlassButton, GlassSlideToConfirm } from '@/components/liquid-glass';
 import { Checkbox } from '@/components/liquid-glass/controls/Checkbox';
 import { GlassDateReel } from '@/components/liquid-glass/glass-date-reel';
 import {
@@ -183,7 +184,7 @@ export function TimetableView({
           {order.map((dayIdx) => {
             const slots = timetable.filter((s) => Number(s.dayOfWeek) === dayIdx);
             return (
-              <GlassCard key={dayIdx} className="p-3.5 flex flex-col gap-2 min-w-0">
+              <VelaCard key={dayIdx} className="p-3.5 flex flex-col gap-2 min-w-0">
                 <div className="flex items-center justify-between pb-2 border-b border-neutral-200/80 dark:border-white/10">
                   <h3 className={`font-bold text-sm ${dayIdx === 0 ? 'text-brand' : ''}`}>
                     {DAY_NAMES_FULL[dayIdx]}
@@ -243,7 +244,7 @@ export function TimetableView({
                     );
                   })
                 )}
-              </GlassCard>
+              </VelaCard>
             );
           })}
         </div>

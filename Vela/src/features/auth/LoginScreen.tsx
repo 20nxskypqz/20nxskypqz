@@ -1,5 +1,6 @@
+import { VelaCard } from "@/components/VelaCard";
 import { useState, type FormEvent } from 'react';
-import { GlassButton, GlassCard, GlassTabs } from '@/components/liquid-glass';
+import { GlassButton, GlassTabs } from '@/components/liquid-glass';
 import { GlassInput } from '@/components/liquid-glass/glass-input';
 import { toast } from '@/components/liquid-glass/glass-toast';
 import { APP_VERSION } from '@/lib/config';
@@ -65,7 +66,7 @@ export function LoginScreen() {
 
   return (
     <section className="fixed inset-0 z-40 flex items-center justify-center p-4 overflow-y-auto app-safe-top">
-      <GlassCard className="w-full max-w-md rounded-3xl overflow-hidden my-auto p-0">
+      <VelaCard className="w-full max-w-md rounded-3xl overflow-hidden my-auto p-0">
         <div className="h-2 bg-brand" />
 
         <div className="p-6 sm:p-8">
@@ -187,7 +188,7 @@ export function LoginScreen() {
             </GlassButton>
           </form>
         </div>
-      </GlassCard>
+      </VelaCard>
     </section>
   );
 }

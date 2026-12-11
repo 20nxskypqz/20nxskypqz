@@ -1,9 +1,9 @@
+import { VelaCard } from "@/components/VelaCard";
 import { useEffect, useState, type FormEvent } from 'react';
 import {
   GlassButton,
   GlassButtonGroup,
   GlassButtonGroupItem,
-  GlassCard,
   GlassSlideToConfirm
 } from '@/components/liquid-glass';
 import {
@@ -156,11 +156,11 @@ export function HabitsView({
         </div>
 
         {habits.length === 0 ? (
-          <GlassCard className="p-12 text-center text-sm text-neutral-400">
+          <VelaCard className="p-12 text-center text-sm text-neutral-400">
             ยังไม่มีพฤติกรรมที่ติดตาม กดปุ่มด้านบนเพื่อเริ่มสร้าง
-          </GlassCard>
+          </VelaCard>
         ) : (
-          <GlassCard className="overflow-x-auto p-0">
+          <VelaCard className="overflow-x-auto p-0">
             <div className="min-w-[560px] divide-y divide-neutral-200/80 dark:divide-white/10">
               <div className="grid grid-cols-12 items-center p-3 bg-neutral-100/50 dark:bg-white/5 text-xs font-semibold text-neutral-500">
                 <div className="col-span-4">พฤติกรรม</div>
@@ -233,7 +233,7 @@ export function HabitsView({
                 );
               })}
             </div>
-          </GlassCard>
+          </VelaCard>
         )}
       </div>
 
