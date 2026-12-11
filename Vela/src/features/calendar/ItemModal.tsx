@@ -220,7 +220,7 @@ export function ItemModal({
         <GlassDialogTitle>{existing ? 'แก้ไขรายการ' : 'เพิ่มรายการ'}</GlassDialogTitle>
 
         <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col gap-4">
-          <div className="min-h-0 flex-1 overflow-y-auto pr-1 space-y-4">
+          <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y px-3 py-1 -mx-3 space-y-4">
             <div className="flex justify-center">
               <GlassTabs
                 aria-label="ประเภทรายการ"
@@ -254,7 +254,7 @@ export function ItemModal({
             </div>
 
             {!isNote && (
-              <div className="flex flex-wrap items-end justify-between gap-3">
+              <div className="flex flex-wrap items-end justify-between gap-3 pl-1">
                 <Checkbox
                   label="ตลอดวัน"
                   size="sm"
@@ -279,7 +279,7 @@ export function ItemModal({
                 <label className="block text-xs font-semibold text-neutral-500 mb-2">
                   {startLabel}
                 </label>
-                <div className="flex justify-center overflow-x-auto">
+                <div className="flex justify-center">
                   <GlassDateReel
                     key={`start_${reelMode}_${existing?.id || 'new'}`}
                     aria-label={startLabel}
@@ -295,7 +295,7 @@ export function ItemModal({
               {isEvent && (
                 <div className="p-3 rounded-2xl border border-neutral-200/80 dark:border-white/10 bg-white/40 dark:bg-white/5">
                   <label className="block text-xs font-semibold text-neutral-500 mb-2">สิ้นสุด</label>
-                  <div className="flex justify-center overflow-x-auto">
+                  <div className="flex justify-center">
                     <GlassDateReel
                       key={`end_${reelMode}_${existing?.id || 'new'}`}
                       aria-label="สิ้นสุด"
