@@ -1,10 +1,7 @@
-import { VelaCard } from "@/components/VelaCard";
+import { useEffect, useState } from 'react';
 import { GlassBadge, GlassButton } from '@/components/liquid-glass';
-import {
-  ITEM_TYPE_META,
-  getCountdownBreakdown,
-  getItemsForDate
-} from '@/lib/calendar-utils';
+import { VelaCard } from '@/components/VelaCard';
+import { ITEM_TYPE_META, getItemsForDate } from '@/lib/calendar-utils';
 import {
   DAY_NAMES_FULL,
   THAI_MONTHS,
@@ -35,6 +32,66 @@ interface DashboardViewProps {
   onQuickAdd: (dateKey: string, presetType?: ItemType) => void;
 }
 
+function calcLiveCountdown(item: VelaItem, nowMs: number) {
+  const [y, m, d] = (item.startDate || '').split('-').map(Number);
+  if (!y || !m || !d) {
+    return { years: 0, months: 0, days: 0, hours: 0, minutes: 0, seconds: 0, isPast: false };
+  }
+  const [hh, mm] =
+    !item.allDay && item.startTime ? item.startTime.split(':').map(Number) : [0, 0];
+  const target = new Date(y, m - 1, d, hh || 0, mm || 0, 0, 0);
+  const now = new Date(nowMs);
+  const isPast = now.getTime() > target.getTime();
+
+  const from = isPast ? target : now;
+  const to = isPast ? now : target;
+
+  let cursor = new Date(from.getTime());
+  let years = 0;
+  while (true) {
+    const next = new Date(
+      cursor.getFullYear() + 1,
+      cursor.getMonth(),
+      cursor.getDate(),
+      cursor.getHours(),
+      cursor.getMinutes(),
+      cursor.getSeconds()
+    );
+    if (next.getTime() <= to.getTime()) {
+      years += 1;
+      cursor = next;
+    } else {
+      break;
+    }
+  }
+
+  let months = 0;
+  while (true) {
+    const next = new Date(
+      cursor.getFullYear(),
+      cursor.getMonth() + 1,
+      cursor.getDate(),
+      cursor.getHours(),
+      cursor.getMinutes(),
+      cursor.getSeconds()
+    );
+    if (next.getTime() <= to.getTime()) {
+      months += 1;
+      cursor = next;
+    } else {
+      break;
+    }
+  }
+
+  const remSec = Math.max(0, Math.floor((to.getTime() - cursor.getTime()) / 1000));
+  const days = Math.floor(remSec / 86400);
+  const hours = Math.floor((remSec % 86400) / 3600);
+  const minutes = Math.floor((remSec % 3600) / 60);
+  const seconds = remSec % 60;
+
+  return { years, months, days, hours, minutes, seconds, isPast };
+}
+
 export function DashboardView({
   profile,
   items,
@@ -45,13 +102,21 @@ export function DashboardView({
   onOpenItem,
   onQuickAdd
 }: DashboardViewProps) {
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const countdowns = items.filter((i) => i.type === 'countdown');
+
+  useEffect(() => {
+    if (countdowns.length === 0) return;
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [countdowns.length]);
+
   const today = new Date();
   const todayKey = formatDateKey(today);
   const todayItems = getItemsForDate(items, todayKey);
   const pendingTasks =
     items.filter((i) => i.type === 'task' && !i.completed).length +
     todoItems.filter((t) => !t.completed).length;
-  const countdowns = items.filter((i) => i.type === 'countdown');
   const todayClasses = timetable.filter((s) => Number(s.dayOfWeek) === today.getDay());
   const todayHabits = habits.filter(
     (h) =>
@@ -238,13 +303,30 @@ export function DashboardView({
           ) : (
             <div className="space-y-3">
               {countdowns.map((cd) => {
-                const bd = getCountdownBreakdown(cd);
-                const units = [
-                  { val: bd.years, label: 'ปี' },
-                  { val: bd.months, label: 'เดือน' },
-                  { val: bd.days, label: 'วัน' },
-                  { val: bd.hours, label: 'ชั่วโมง' }
-                ];
+                const bd = calcLiveCountdown(cd, nowMs);
+                const units: Array<{ val: string; label: string }> = [];
+                if (bd.years > 0) units.push({ val: String(bd.years), label: 'ปี' });
+                if (bd.years > 0 || bd.months > 0) {
+                  units.push({ val: String(bd.months), label: 'เดือน' });
+                }
+                if (bd.years > 0 || bd.months > 0 || bd.days > 0) {
+                  units.push({ val: String(bd.days), label: 'วัน' });
+                }
+                units.push(
+                  { val: String(bd.hours).padStart(2, '0'), label: 'ชั่วโมง' },
+                  { val: String(bd.minutes).padStart(2, '0'), label: 'นาที' },
+                  { val: String(bd.seconds).padStart(2, '0'), label: 'วินาที' }
+                );
+
+                const gridCols =
+                  units.length === 3
+                    ? 'grid-cols-3'
+                    : units.length === 4
+                      ? 'grid-cols-4'
+                      : units.length === 5
+                        ? 'grid-cols-5'
+                        : 'grid-cols-3 sm:grid-cols-6';
+
                 return (
                   <div
                     key={cd.id}
@@ -262,13 +344,15 @@ export function DashboardView({
                         {bd.isPast ? 'ผ่านมาแล้ว' : 'เหลือเวลา'}
                       </span>
                     </div>
-                    <div className="grid grid-cols-4 gap-1.5 text-center">
+                    <div className={`grid ${gridCols} gap-1.5 text-center`}>
                       {units.map((u) => (
                         <div
                           key={u.label}
                           className="py-1.5 px-1 rounded-lg bg-neutral-100/80 dark:bg-white/5 border border-neutral-200/70 dark:border-white/10"
                         >
-                          <div className="text-base font-bold text-brand leading-tight">{u.val}</div>
+                          <div className="text-base font-bold text-brand leading-tight tabular-nums">
+                            {u.val}
+                          </div>
                           <div className="text-[10px] text-neutral-500">{u.label}</div>
                         </div>
                       ))}
