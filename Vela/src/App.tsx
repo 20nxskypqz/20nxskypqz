@@ -737,6 +737,7 @@ export default function App() {
           <main>
             {view === 'dashboard' && (
               <DashboardView
+                onHideCountdown={(item) => saveItem(user.uid, item.id, { completed: true })}
                 profile={profile}
                 items={items}
                 categories={categories}

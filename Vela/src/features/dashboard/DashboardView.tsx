@@ -30,6 +30,7 @@ interface DashboardViewProps {
   todoItems: TodoItem[];
   onOpenItem: (item: VelaItem) => void;
   onQuickAdd: (dateKey: string, presetType?: ItemType) => void;
+  onHideCountdown?: (item: VelaItem) => void;
 }
 
 function calcLiveCountdown(item: VelaItem, nowMs: number) {
@@ -100,10 +101,11 @@ export function DashboardView({
   timetable,
   todoItems,
   onOpenItem,
-  onQuickAdd
+  onQuickAdd,
+  onHideCountdown
 }: DashboardViewProps) {
   const [nowMs, setNowMs] = useState(() => Date.now());
-  const countdowns = items.filter((i) => i.type === 'countdown');
+  const countdowns = items.filter((i) => i.type === "countdown" && !i.completed);
 
   useEffect(() => {
     if (countdowns.length === 0) return;
@@ -340,9 +342,22 @@ export function DashboardView({
                         </span>
                         <span className="text-sm font-bold thai-truncate">{cd.title}</span>
                       </div>
-                      <span className="text-[11px] text-neutral-400 shrink-0">
-                        {bd.isPast ? 'ผ่านมาแล้ว' : 'เหลือเวลา'}
-                      </span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="text-[11px] text-neutral-400">
+                          {bd.isPast ? "ผ่านมาแล้ว" : "เหลือเวลา"}
+                        </span>
+                        <button
+                          type="button"
+                          title="ซ่อนรายการนับถอยหลัง"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onHideCountdown?.(cd);
+                          }}
+                          className="text-neutral-400 hover:text-brand flex items-center transition"
+                        >
+                          <span className="material-symbols-outlined text-[16px]">visibility_off</span>
+                        </button>
+                      </div>
                     </div>
                     <div className={`grid ${gridCols} gap-1.5 text-center`}>
                       {units.map((u) => (

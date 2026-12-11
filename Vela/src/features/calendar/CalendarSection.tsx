@@ -111,7 +111,7 @@ export function CalendarSection({
   const selectedHoliday = profile.showHolidays ? getThaiHoliday(selectedDateObj) : null;
   const selectedLunar = profile.showLunar ? getLunarInfo(selectedDateObj) : null;
   const dayPanelItems = getItemsForDate(filteredItems, selectedDate);
-  const countdowns = items.filter((i) => i.type === 'countdown');
+  const countdowns = items.filter((i) => i.type === "countdown" && !i.completed);
 
   const categoryFilterOptions = [
     { value: 'all', label: 'ทุกหมวดหมู่' },
@@ -718,7 +718,20 @@ export function CalendarSection({
                         </span>
                         <span className="text-sm font-medium thai-truncate">{cd.title}</span>
                       </div>
-                      <span className="text-xs font-semibold text-brand shrink-0 ml-2">{badge}</span>
+                      <div className="flex items-center gap-1.5 shrink-0 ml-2">
+                        <span className="text-xs font-semibold text-brand">{badge}</span>
+                        <button
+                          type="button"
+                          title="ซ่อนรายการนับถอยหลัง"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onToggleTask(cd);
+                          }}
+                          className="text-neutral-400 hover:text-brand flex items-center transition"
+                        >
+                          <span className="material-symbols-outlined text-[15px]">visibility_off</span>
+                        </button>
+                      </div>
                     </div>
                   );
                 })}
