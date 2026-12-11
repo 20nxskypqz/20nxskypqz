@@ -146,7 +146,7 @@ export function SettingsModal({
         <GlassDialogTitle>ตั้งค่า Vela</GlassDialogTitle>
 
         <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col gap-4 text-sm">
-          <div className="min-h-0 flex-1 overflow-y-auto pr-1 space-y-4">
+          <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y px-3 py-1 -mx-3 space-y-4">
             <div>
               <label className="block text-xs text-neutral-500 mb-2">โหมดการแสดงผล</label>
               <GlassTabs
@@ -238,7 +238,7 @@ export function SettingsModal({
               />
             </div>
 
-            <div className="space-y-3 pt-1">
+            <div className="space-y-3 pt-1 pl-1">
               <Switch
                 label="แสดงวันหยุดราชการไทย"
                 checked={showHolidays}
