@@ -124,7 +124,7 @@ export function HabitsView({
 
   return (
     <>
-      <div>
+      <div className={modalOpen ? "hidden" : ""}>
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div>
             <h2 className="text-2xl font-bold">พฤติกรรม</h2>

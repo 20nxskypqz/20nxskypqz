@@ -156,6 +156,7 @@ export default function App() {
 
   const notifiedRef = useRef<Set<string>>(new Set());
   const navRef = useRef<HTMLElement | null>(null);
+  const savedScrollYRef = useRef(0);
   const prevModalOpenRef = useRef(false);
 
   const appModalOpen =
@@ -187,7 +188,11 @@ export default function App() {
   }, [view]);
 
   useEffect(() => {
-    if (!anyModalOpen && prevModalOpenRef.current) {
+    if (anyModalOpen && !prevModalOpenRef.current) {
+      savedScrollYRef.current = window.scrollY;
+    } else if (!anyModalOpen && prevModalOpenRef.current) {
+      const y = savedScrollYRef.current;
+      requestAnimationFrame(() => window.scrollTo(0, y));
       triggerTransitionEffect();
     }
     prevModalOpenRef.current = anyModalOpen;
@@ -573,10 +578,10 @@ export default function App() {
 
       <div
         className={`max-w-7xl mx-auto px-3 sm:px-6 pb-10 app-safe-top ${
-          anyModalOpen ? 'pointer-events-none select-none' : ''
+          appModalOpen ? "hidden" : ""
         }`}
       >
-        <header className="flex flex-wrap items-center justify-between gap-3 pb-4">
+        <header className={`flex flex-wrap items-center justify-between gap-3 pb-4 ${anyModalOpen ? "hidden" : ""}`}>
           <div className="flex items-center gap-3 shrink-0">
             <img
               src="./assets/icon.svg"
@@ -639,7 +644,7 @@ export default function App() {
           </div>
         </header>
 
-        <nav ref={navRef} className="flex items-center justify-between gap-2 pb-4">
+        <nav ref={navRef} className={`flex items-center justify-between gap-2 pb-4 ${anyModalOpen ? "hidden" : ""}`}>
           <div className="shrink-0 overflow-visible">
             <GlassTabs
               aria-label="มุมมองปฏิทิน"
