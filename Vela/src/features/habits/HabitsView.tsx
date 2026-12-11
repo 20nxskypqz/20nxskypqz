@@ -124,7 +124,7 @@ export function HabitsView({
 
   return (
     <>
-      <div className={modalOpen ? 'hidden' : ''}>
+      <div>
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div>
             <h2 className="text-2xl font-bold">พฤติกรรม</h2>
@@ -238,71 +238,73 @@ export function HabitsView({
       </div>
 
       <GlassDialog open={modalOpen} onOpenChange={setModalOpen}>
-        <GlassDialogContent className="w-[min(26rem,calc(100%-1.5rem))]">
+        <GlassDialogContent className="w-[min(26rem,calc(100%-1.5rem))] max-h-[90vh]">
           <GlassDialogTitle>{editingId ? 'แก้ไขพฤติกรรม' : 'เพิ่มพฤติกรรม'}</GlassDialogTitle>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label className="block text-xs text-neutral-500 mb-1.5">ชื่อพฤติกรรม</label>
-              <GlassInput
-                type="text"
-                required
-                value={name}
-                onValueChange={setName}
-                placeholder="เช่น อ่านหนังสือ 30 นาที"
-                clearLabel="ล้างชื่อพฤติกรรม"
-                className="w-full"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs text-neutral-500 mb-1.5">วันที่ต้องการทำ</label>
-              <div className="grid grid-cols-7 gap-1">
-                {DAY_NAMES_SHORT.map((lbl, idx) => {
-                  const active = targetDays.includes(idx);
-                  return (
-                    <GlassButton
-                      key={lbl}
-                      type="button"
-                      size="sm"
-                      material={active ? 'tinted' : 'clear'}
-                      className={`!px-0 justify-center ${active ? 'bg-brand text-white' : ''}`}
-                      onClick={() => toggleDay(idx)}
-                    >
-                      {lbl}
-                    </GlassButton>
-                  );
-                })}
+          <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col gap-4">
+            <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y px-3 py-1 -mx-3 space-y-4">
+              <div>
+                <label className="block text-xs text-neutral-500 mb-1.5">ชื่อพฤติกรรม</label>
+                <GlassInput
+                  type="text"
+                  required
+                  value={name}
+                  onValueChange={setName}
+                  placeholder="เช่น อ่านหนังสือ 30 นาที"
+                  clearLabel="ล้างชื่อพฤติกรรม"
+                  className="w-full"
+                />
               </div>
-            </div>
 
-            <div>
-              <label className="block text-xs text-neutral-500 mb-1.5">สีประจำรายการ</label>
-              <input
-                type="color"
-                value={color}
-                onChange={(e) => setColor(e.target.value)}
-                className="w-full h-10 rounded-full border border-neutral-300 dark:border-white/15 bg-transparent p-1 cursor-pointer"
-              />
-            </div>
-
-            {editingId && (
-              <div className="pt-2 border-t border-neutral-200/70 dark:border-white/10">
-                <GlassSlideToConfirm
-                  size="sm"
-                  fillClassName="bg-red-500 text-white"
-                  pendingLabel="กำลังลบ..."
-                  successLabel="ลบแล้ว"
-                  onConfirm={async () => {
-                    await onDeleteHabit(editingId);
-                    toast.success('ลบพฤติกรรมแล้ว');
-                    setModalOpen(false);
-                  }}
-                >
-                  เลื่อนเพื่อลบพฤติกรรมนี้
-                </GlassSlideToConfirm>
+              <div>
+                <label className="block text-xs text-neutral-500 mb-1.5">วันที่ต้องการทำ</label>
+                <div className="grid grid-cols-7 gap-1">
+                  {DAY_NAMES_SHORT.map((lbl, idx) => {
+                    const active = targetDays.includes(idx);
+                    return (
+                      <GlassButton
+                        key={lbl}
+                        type="button"
+                        size="sm"
+                        material={active ? 'tinted' : 'clear'}
+                        className={`!px-0 justify-center ${active ? 'bg-brand text-white' : ''}`}
+                        onClick={() => toggleDay(idx)}
+                      >
+                        {lbl}
+                      </GlassButton>
+                    );
+                  })}
+                </div>
               </div>
-            )}
+
+              <div>
+                <label className="block text-xs text-neutral-500 mb-1.5">สีประจำรายการ</label>
+                <input
+                  type="color"
+                  value={color}
+                  onChange={(e) => setColor(e.target.value)}
+                  className="w-full h-10 rounded-full border border-neutral-300 dark:border-white/15 bg-transparent p-1 cursor-pointer"
+                />
+              </div>
+
+              {editingId && (
+                <div className="pt-2 border-t border-neutral-200/70 dark:border-white/10">
+                  <GlassSlideToConfirm
+                    size="sm"
+                    fillClassName="bg-red-500 text-white"
+                    pendingLabel="กำลังลบ..."
+                    successLabel="ลบแล้ว"
+                    onConfirm={async () => {
+                      await onDeleteHabit(editingId);
+                      toast.success('ลบพฤติกรรมแล้ว');
+                      setModalOpen(false);
+                    }}
+                  >
+                    เลื่อนเพื่อลบพฤติกรรมนี้
+                  </GlassSlideToConfirm>
+                </div>
+              )}
+            </div>
 
             <GlassDialogFooter>
               <GlassDialogClose>ยกเลิก</GlassDialogClose>
