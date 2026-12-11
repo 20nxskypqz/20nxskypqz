@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import type { User } from 'firebase/auth';
 import { GlassButton, GlassSlideToConfirm, GlassTabs } from '@/components/liquid-glass';
 import {
@@ -16,7 +16,9 @@ import {
   GlassDropdownMenuSeparator,
   GlassDropdownMenuTrigger
 } from '@/components/liquid-glass/glass-dropdown-menu';
+import { gatherPage } from '@/components/liquid-glass/glass-gather';
 import { GlassInput } from '@/components/liquid-glass/glass-input';
+import { GlassSearch, type GlassSearchLayer } from '@/components/liquid-glass/glass-search';
 import { GlassToaster, toast } from '@/components/liquid-glass/glass-toast';
 import { LoginScreen } from '@/features/auth/LoginScreen';
 import { CalendarSection } from '@/features/calendar/CalendarSection';
@@ -99,6 +101,7 @@ export default function App() {
   const [profile, setProfile] = useState<UserProfile>(DEFAULT_PROFILE);
   const [view, setView] = useState<ViewType>('month');
   const [visibleTabCount, setVisibleTabCount] = useState(PRIMARY_TABS.length);
+  const [veilKey, setVeilKey] = useState(0);
   const [currentMonth, setCurrentMonth] = useState(
     () => new Date(new Date().getFullYear(), new Date().getMonth(), 1)
   );
@@ -153,7 +156,6 @@ export default function App() {
 
   const notifiedRef = useRef<Set<string>>(new Set());
   const navRef = useRef<HTMLElement | null>(null);
-  const savedScrollYRef = useRef(0);
   const prevModalOpenRef = useRef(false);
 
   const appModalOpen =
@@ -167,23 +169,40 @@ export default function App() {
 
   const anyModalOpen = appModalOpen || childModalOpen;
 
+  const triggerTransitionEffect = useCallback(() => {
+    setVeilKey((k) => k + 1);
+    try {
+      gatherPage({ x: window.innerWidth / 2, y: window.innerHeight / 2 });
+    } catch {
+      // Ignore if WebGL gather is unavailable
+    }
+  }, []);
+
+  const switchView = useCallback(
+    (nextView: ViewType) => {
+      setView((prev) => {
+        if (prev === nextView) return prev;
+        triggerTransitionEffect();
+        return nextView;
+      });
+    },
+    [triggerTransitionEffect]
+  );
+
   useEffect(() => {
     setChildModalOpen(false);
   }, [view]);
 
   useEffect(() => {
-    if (anyModalOpen && !prevModalOpenRef.current) {
-      savedScrollYRef.current = window.scrollY;
-    } else if (!anyModalOpen && prevModalOpenRef.current) {
-      const y = savedScrollYRef.current;
-      requestAnimationFrame(() => window.scrollTo(0, y));
+    if (anyModalOpen !== prevModalOpenRef.current) {
+      triggerTransitionEffect();
+      prevModalOpenRef.current = anyModalOpen;
     }
-    prevModalOpenRef.current = anyModalOpen;
-  }, [anyModalOpen]);
+  }, [anyModalOpen, triggerTransitionEffect]);
 
   useEffect(() => {
     const el = navRef.current;
-    if (!el || anyModalOpen) return;
+    if (!el) return;
 
     const recalc = () => {
       const width = el.clientWidth;
@@ -206,7 +225,7 @@ export default function App() {
     const ro = new ResizeObserver(recalc);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [user, authReady, anyModalOpen]);
+  }, [user, authReady]);
 
   useEffect(() => {
     const savedTheme = (localStorage.getItem('vela_theme') as 'light' | 'dark') || 'light';
@@ -497,20 +516,75 @@ export default function App() {
   const isVisiblePrimaryTab = visibleTabs.some((t) => t.id === view);
   const activeMenuItem = [...overflowTabs, ...EXTRA_MENU_ITEMS].find((item) => item.id === view);
 
+  const globalSearchLayers: GlassSearchLayer[] = [
+    {
+      value: 'event',
+      label: 'กิจกรรม',
+      icon: <span className="material-symbols-outlined text-[18px]">event</span>,
+      items: items
+        .filter((i) => i.type === 'event' || i.type === 'task')
+        .map((i) => ({
+          value: i.id,
+          label: i.title,
+          description: i.startDate,
+          keywords: [i.location || '', i.details || '']
+        }))
+    },
+    {
+      value: 'note',
+      label: 'โน้ต',
+      icon: <span className="material-symbols-outlined text-[18px]">sticky_note_2</span>,
+      items: items
+        .filter((i) => i.type === 'note')
+        .map((i) => ({
+          value: i.id,
+          label: i.title,
+          description: i.startDate,
+          keywords: [i.details || '']
+        }))
+    },
+    {
+      value: 'countdown',
+      label: 'นับถอยหลัง',
+      icon: <span className="material-symbols-outlined text-[18px]">hourglass_top</span>,
+      items: items
+        .filter((i) => i.type === 'countdown')
+        .map((i) => ({
+          value: i.id,
+          label: i.title,
+          description: i.startDate
+        }))
+    },
+    {
+      value: 'todo',
+      label: 'To-do',
+      icon: <span className="material-symbols-outlined text-[18px]">checklist</span>,
+      items: todoItems.map((t) => ({
+        value: t.id,
+        label: t.title,
+        description: todoLists.find((l) => l.id === t.listId)?.name || 'To-do'
+      }))
+    }
+  ];
+
   return (
-    <>
-      {anyModalOpen ? (
+    <div className="w-full overflow-x-clip">
+      <div className="vela-ambient" aria-hidden="true" />
+
+      {anyModalOpen && (
         <div
           className="fixed inset-0 z-30 bg-[#F4F5F8] dark:bg-[#09090C]"
           aria-hidden="true"
         />
-      ) : (
-        <div className="vela-ambient" aria-hidden="true" />
       )}
 
-      <div className={`max-w-7xl mx-auto px-3 sm:px-6 pb-10 app-safe-top ${appModalOpen ? 'hidden' : ''}`}>
-        <header className={`flex flex-wrap items-center justify-between gap-3 pb-4 ${anyModalOpen ? 'hidden' : ''}`}>
-          <div className="flex items-center gap-3">
+      <div
+        className={`max-w-7xl mx-auto px-3 sm:px-6 pb-10 app-safe-top ${
+          anyModalOpen ? 'pointer-events-none select-none' : ''
+        }`}
+      >
+        <header className="flex flex-wrap items-center justify-between gap-3 pb-4">
+          <div className="flex items-center gap-3 shrink-0">
             <img
               src="./assets/icon.svg"
               alt="Vela"
@@ -532,25 +606,53 @@ export default function App() {
             </div>
           </div>
 
-          <GlassButton
-            aria-label="ตั้งค่า"
-            className="w-10 !px-0"
-            onClick={() => setSettingsOpen(true)}
-          >
-            <span className="material-symbols-outlined text-[20px]">settings</span>
-          </GlassButton>
+          <div className="flex items-center gap-2 w-full sm:w-auto sm:flex-1 sm:justify-end">
+            <div className="flex-1 sm:flex-none sm:w-64 md:w-72 min-w-0">
+              <GlassSearch
+                label="ค้นหารายการ"
+                placeholder="ค้นหารายการ..."
+                empty="ไม่พบรายการที่ค้นหา"
+                layers={globalSearchLayers}
+                limit={6}
+                className="w-full"
+                onQueryChange={setSearchQuery}
+                onAction={(hit, layer) => {
+                  if (layer.value === 'todo') {
+                    const foundTodo = todoItems.find((t) => t.id === hit.value);
+                    if (foundTodo) {
+                      setSelectedTodoListId(foundTodo.listId);
+                      switchView('todo');
+                    }
+                    return;
+                  }
+                  const found = items.find((i) => i.id === hit.value);
+                  if (found) {
+                    setEditingItem(found);
+                    setPresetItemType(found.type === 'task' ? 'event' : found.type || 'event');
+                    setItemModalOpen(true);
+                  }
+                }}
+              />
+            </div>
+
+            <GlassButton
+              aria-label="ตั้งค่า"
+              size="lg"
+              className="w-12 !px-0 shrink-0"
+              onClick={() => setSettingsOpen(true)}
+            >
+              <span className="material-symbols-outlined text-[20px]">settings</span>
+            </GlassButton>
+          </div>
         </header>
 
-        <nav
-          ref={navRef}
-          className={`flex items-center justify-between gap-2 pb-4 ${anyModalOpen ? 'hidden' : ''}`}
-        >
+        <nav ref={navRef} className="flex items-center justify-between gap-2 pb-4">
           <div className="shrink-0 overflow-visible">
             <GlassTabs
               aria-label="มุมมองปฏิทิน"
               value={isVisiblePrimaryTab ? view : null}
               onValueChange={(v) => {
-                if (v) setView(v as ViewType);
+                if (v) switchView(v as ViewType);
               }}
               options={visibleTabs.map((t) => ({
                 value: t.id,
@@ -573,14 +675,14 @@ export default function App() {
               </GlassDropdownMenuTrigger>
               <GlassDropdownMenuContent align="end">
                 {overflowTabs.map((tab) => (
-                  <GlassDropdownMenuItem key={tab.id} onSelect={() => setView(tab.id)}>
+                  <GlassDropdownMenuItem key={tab.id} onSelect={() => switchView(tab.id)}>
                     <span className="material-symbols-outlined text-[18px]">{tab.icon}</span>
                     <span>{tab.label}</span>
                   </GlassDropdownMenuItem>
                 ))}
                 {overflowTabs.length > 0 && <GlassDropdownMenuSeparator />}
                 {EXTRA_MENU_ITEMS.map((item) => (
-                  <GlassDropdownMenuItem key={item.id} onSelect={() => setView(item.id)}>
+                  <GlassDropdownMenuItem key={item.id} onSelect={() => switchView(item.id)}>
                     <span className="material-symbols-outlined text-[18px]">{item.icon}</span>
                     <span>{item.label}</span>
                   </GlassDropdownMenuItem>
@@ -600,7 +702,6 @@ export default function App() {
             filterCategory={filterCategory}
             items={items}
             categories={categories}
-            onChangeSearch={setSearchQuery}
             onChangeFilterCategory={setFilterCategory}
             onPrevPeriod={handlePrevPeriod}
             onToday={handleToday}
@@ -612,13 +713,13 @@ export default function App() {
             }}
             onJumpMonth={(y, m) => {
               setCurrentMonth(new Date(y, m, 1));
-              setView('month');
+              switchView('month');
             }}
             onJumpDate={(key) => {
               setSelectedDate(key);
               const d = parseDateKey(key);
               setCurrentMonth(new Date(d.getFullYear(), d.getMonth(), 1));
-              setView('day');
+              switchView('day');
             }}
             onOpenItem={(item) => {
               setEditingItem(item);
@@ -832,47 +933,49 @@ export default function App() {
       />
 
       <GlassDialog open={subjectModalOpen} onOpenChange={setSubjectModalOpen}>
-        <GlassDialogContent className="w-[min(24rem,calc(100%-1.5rem))]">
+        <GlassDialogContent className="w-[min(24rem,calc(100%-1.5rem))] max-h-[90vh]">
           <GlassDialogTitle>{editingSubject ? 'แก้ไขรายวิชา' : 'เพิ่มรายวิชา'}</GlassDialogTitle>
-          <form onSubmit={handleSaveSubject} className="space-y-4">
-            <div>
-              <label className="block text-xs text-neutral-500 mb-1.5">ชื่อวิชา</label>
-              <GlassInput
-                type="text"
-                required
-                value={subjectName}
-                onValueChange={setSubjectName}
-                placeholder="เช่น คณิตศาสตร์, ฟิสิกส์"
-                clearLabel="ล้างชื่อวิชา"
-                className="w-full"
-              />
-            </div>
-            <div>
-              <label className="block text-xs text-neutral-500 mb-1.5">สีประจำวิชา</label>
-              <input
-                type="color"
-                value={subjectColor}
-                onChange={(e) => setSubjectColor(e.target.value)}
-                className="w-full h-10 rounded-full border border-neutral-300 dark:border-white/15 bg-transparent p-1 cursor-pointer"
-              />
-            </div>
-            {editingSubject && (
-              <div className="pt-2 border-t border-neutral-200/70 dark:border-white/10">
-                <GlassSlideToConfirm
-                  size="sm"
-                  fillClassName="bg-red-500 text-white"
-                  pendingLabel="กำลังลบ..."
-                  successLabel="ลบแล้ว"
-                  onConfirm={async () => {
-                    await removeSubject(user.uid, editingSubject.id);
-                    toast.success('ลบรายวิชาแล้ว');
-                    setSubjectModalOpen(false);
-                  }}
-                >
-                  เลื่อนเพื่อลบรายวิชานี้
-                </GlassSlideToConfirm>
+          <form onSubmit={handleSaveSubject} className="flex min-h-0 flex-1 flex-col gap-4">
+            <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y px-3 py-1 -mx-3 space-y-4">
+              <div>
+                <label className="block text-xs text-neutral-500 mb-1.5">ชื่อวิชา</label>
+                <GlassInput
+                  type="text"
+                  required
+                  value={subjectName}
+                  onValueChange={setSubjectName}
+                  placeholder="เช่น คณิตศาสตร์, ฟิสิกส์"
+                  clearLabel="ล้างชื่อวิชา"
+                  className="w-full"
+                />
               </div>
-            )}
+              <div>
+                <label className="block text-xs text-neutral-500 mb-1.5">สีประจำวิชา</label>
+                <input
+                  type="color"
+                  value={subjectColor}
+                  onChange={(e) => setSubjectColor(e.target.value)}
+                  className="w-full h-10 rounded-full border border-neutral-300 dark:border-white/15 bg-transparent p-1 cursor-pointer"
+                />
+              </div>
+              {editingSubject && (
+                <div className="pt-2 border-t border-neutral-200/70 dark:border-white/10">
+                  <GlassSlideToConfirm
+                    size="sm"
+                    fillClassName="bg-red-500 text-white"
+                    pendingLabel="กำลังลบ..."
+                    successLabel="ลบแล้ว"
+                    onConfirm={async () => {
+                      await removeSubject(user.uid, editingSubject.id);
+                      toast.success('ลบรายวิชาแล้ว');
+                      setSubjectModalOpen(false);
+                    }}
+                  >
+                    เลื่อนเพื่อลบรายวิชานี้
+                  </GlassSlideToConfirm>
+                </div>
+              )}
+            </div>
             <GlassDialogFooter>
               <GlassDialogClose>ยกเลิก</GlassDialogClose>
               <GlassButton type="submit" size="lg" material="tinted" className="bg-brand text-white">
@@ -884,29 +987,31 @@ export default function App() {
       </GlassDialog>
 
       <GlassDialog open={categoryModalOpen} onOpenChange={setCategoryModalOpen}>
-        <GlassDialogContent className="w-[min(24rem,calc(100%-1.5rem))]">
+        <GlassDialogContent className="w-[min(24rem,calc(100%-1.5rem))] max-h-[90vh]">
           <GlassDialogTitle>เพิ่มหมวดหมู่ใหม่</GlassDialogTitle>
-          <form onSubmit={handleSaveCategory} className="space-y-4">
-            <div>
-              <label className="block text-xs text-neutral-500 mb-1.5">ชื่อหมวดหมู่</label>
-              <GlassInput
-                type="text"
-                required
-                value={newCategoryName}
-                onValueChange={setNewCategoryName}
-                placeholder="เช่น การเรียน, ส่วนตัว"
-                clearLabel="ล้างชื่อหมวดหมู่"
-                className="w-full"
-              />
-            </div>
-            <div>
-              <label className="block text-xs text-neutral-500 mb-1.5">สีหมวดหมู่</label>
-              <input
-                type="color"
-                value={newCategoryColor}
-                onChange={(e) => setNewCategoryColor(e.target.value)}
-                className="w-full h-10 rounded-full border border-neutral-300 dark:border-white/15 bg-transparent p-1 cursor-pointer"
-              />
+          <form onSubmit={handleSaveCategory} className="flex min-h-0 flex-1 flex-col gap-4">
+            <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y px-3 py-1 -mx-3 space-y-4">
+              <div>
+                <label className="block text-xs text-neutral-500 mb-1.5">ชื่อหมวดหมู่</label>
+                <GlassInput
+                  type="text"
+                  required
+                  value={newCategoryName}
+                  onValueChange={setNewCategoryName}
+                  placeholder="เช่น การเรียน, ส่วนตัว"
+                  clearLabel="ล้างชื่อหมวดหมู่"
+                  className="w-full"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-neutral-500 mb-1.5">สีหมวดหมู่</label>
+                <input
+                  type="color"
+                  value={newCategoryColor}
+                  onChange={(e) => setNewCategoryColor(e.target.value)}
+                  className="w-full h-10 rounded-full border border-neutral-300 dark:border-white/15 bg-transparent p-1 cursor-pointer"
+                />
+              </div>
             </div>
             <GlassDialogFooter>
               <GlassDialogClose>ยกเลิก</GlassDialogClose>
@@ -919,29 +1024,31 @@ export default function App() {
       </GlassDialog>
 
       <GlassDialog open={todoListModalOpen} onOpenChange={setTodoListModalOpen}>
-        <GlassDialogContent className="w-[min(24rem,calc(100%-1.5rem))]">
+        <GlassDialogContent className="w-[min(24rem,calc(100%-1.5rem))] max-h-[90vh]">
           <GlassDialogTitle>สร้างลิสต์ใหม่</GlassDialogTitle>
-          <form onSubmit={handleCreateTodoList} className="space-y-4">
-            <div>
-              <label className="block text-xs text-neutral-500 mb-1.5">ชื่อลิสต์</label>
-              <GlassInput
-                type="text"
-                required
-                value={newTodoListName}
-                onValueChange={setNewTodoListName}
-                placeholder="เช่น การบ้าน, เตรียมสอบ"
-                clearLabel="ล้างชื่อลิสต์"
-                className="w-full"
-              />
-            </div>
-            <div>
-              <label className="block text-xs text-neutral-500 mb-1.5">สีประจำลิสต์</label>
-              <input
-                type="color"
-                value={newTodoListColor}
-                onChange={(e) => setNewTodoListColor(e.target.value)}
-                className="w-full h-10 rounded-full border border-neutral-300 dark:border-white/15 bg-transparent p-1 cursor-pointer"
-              />
+          <form onSubmit={handleCreateTodoList} className="flex min-h-0 flex-1 flex-col gap-4">
+            <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y px-3 py-1 -mx-3 space-y-4">
+              <div>
+                <label className="block text-xs text-neutral-500 mb-1.5">ชื่อลิสต์</label>
+                <GlassInput
+                  type="text"
+                  required
+                  value={newTodoListName}
+                  onValueChange={setNewTodoListName}
+                  placeholder="เช่น การบ้าน, เตรียมสอบ"
+                  clearLabel="ล้างชื่อลิสต์"
+                  className="w-full"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-neutral-500 mb-1.5">สีประจำลิสต์</label>
+                <input
+                  type="color"
+                  value={newTodoListColor}
+                  onChange={(e) => setNewTodoListColor(e.target.value)}
+                  className="w-full h-10 rounded-full border border-neutral-300 dark:border-white/15 bg-transparent p-1 cursor-pointer"
+                />
+              </div>
             </div>
             <GlassDialogFooter>
               <GlassDialogClose>ยกเลิก</GlassDialogClose>
@@ -957,20 +1064,22 @@ export default function App() {
         open={Boolean(sectionModalList)}
         onOpenChange={(next) => !next && setSectionModalList(null)}
       >
-        <GlassDialogContent className="w-[min(24rem,calc(100%-1.5rem))]">
+        <GlassDialogContent className="w-[min(24rem,calc(100%-1.5rem))] max-h-[90vh]">
           <GlassDialogTitle>เพิ่มหัวข้อย่อย</GlassDialogTitle>
-          <form onSubmit={handleCreateSection} className="space-y-4">
-            <div>
-              <label className="block text-xs text-neutral-500 mb-1.5">ชื่อหัวข้อย่อยใหม่</label>
-              <GlassInput
-                type="text"
-                required
-                value={newSectionTitle}
-                onValueChange={setNewSectionTitle}
-                placeholder="เช่น สัปดาห์นี้, งานกลุ่ม"
-                clearLabel="ล้างชื่อหัวข้อ"
-                className="w-full"
-              />
+          <form onSubmit={handleCreateSection} className="flex min-h-0 flex-1 flex-col gap-4">
+            <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y px-3 py-1 -mx-3 space-y-4">
+              <div>
+                <label className="block text-xs text-neutral-500 mb-1.5">ชื่อหัวข้อย่อยใหม่</label>
+                <GlassInput
+                  type="text"
+                  required
+                  value={newSectionTitle}
+                  onValueChange={setNewSectionTitle}
+                  placeholder="เช่น สัปดาห์นี้, งานกลุ่ม"
+                  clearLabel="ล้างชื่อหัวข้อ"
+                  className="w-full"
+                />
+              </div>
             </div>
             <GlassDialogFooter>
               <GlassDialogClose>ยกเลิก</GlassDialogClose>
@@ -1014,6 +1123,14 @@ export default function App() {
         </GlassDialogContent>
       </GlassDialog>
 
+      {veilKey > 0 && (
+        <div
+          key={veilKey}
+          className="vela-transition-veil fixed inset-0 z-[60] pointer-events-none"
+          aria-hidden="true"
+        />
+      )}
+
       <GlassToaster
         side="bottom"
         align="end"
@@ -1021,6 +1138,6 @@ export default function App() {
         aria-label="การแจ้งเตือน"
         labels={{ less: 'ย่อลง', clear: 'ล้างทั้งหมด' }}
       />
-    </>
+    </div>
   );
 }
