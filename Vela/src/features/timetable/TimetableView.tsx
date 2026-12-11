@@ -147,7 +147,7 @@ export function TimetableView({
 
   return (
     <>
-      <div className={modalOpen ? 'hidden' : ''}>
+      <div>
         <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
           <h2 className="text-2xl font-bold">ตารางเรียน</h2>
           <div className="flex flex-wrap items-center gap-2">
@@ -254,7 +254,7 @@ export function TimetableView({
           <GlassDialogTitle>{editingId ? 'แก้ไขคาบเรียน' : 'เพิ่มคาบเรียน'}</GlassDialogTitle>
 
           <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col gap-4">
-            <div className="min-h-0 flex-1 overflow-y-auto pr-1 space-y-3">
+            <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y px-3 py-1 -mx-3 space-y-3">
               <GlassSelect
                 label="ประเภทคาบ"
                 className="w-full"
@@ -264,7 +264,7 @@ export function TimetableView({
               />
 
               {!editingId && (
-                <div className="pt-1">
+                <div className="pt-1 pl-1">
                   <Checkbox
                     label="เพิ่มพร้อมกันวันจันทร์ - ศุกร์"
                     size="sm"
