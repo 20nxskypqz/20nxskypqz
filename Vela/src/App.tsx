@@ -187,10 +187,10 @@ export default function App() {
   }, [view]);
 
   useEffect(() => {
-    if (anyModalOpen !== prevModalOpenRef.current) {
+    if (!anyModalOpen && prevModalOpenRef.current) {
       triggerTransitionEffect();
-      prevModalOpenRef.current = anyModalOpen;
     }
+    prevModalOpenRef.current = anyModalOpen;
   }, [anyModalOpen, triggerTransitionEffect]);
 
   useEffect(() => {
