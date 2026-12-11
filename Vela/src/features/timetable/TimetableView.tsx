@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { GlassButton, GlassCard, GlassSlideToConfirm } from '@/components/liquid-glass';
 import { Checkbox } from '@/components/liquid-glass/controls/Checkbox';
 import { GlassDateReel } from '@/components/liquid-glass/glass-date-reel';
@@ -21,6 +21,7 @@ interface TimetableViewProps {
   timetable: TimetableSlot[];
   onSaveSlot: (slotId: string | null, data: Omit<TimetableSlot, 'id'>) => Promise<void>;
   onDeleteSlot: (slotId: string) => Promise<void>;
+  onModalOpenChange?: (open: boolean) => void;
 }
 
 const SLOT_TYPE_OPTIONS = [
@@ -43,7 +44,8 @@ export function TimetableView({
   profile,
   timetable,
   onSaveSlot,
-  onDeleteSlot
+  onDeleteSlot,
+  onModalOpenChange
 }: TimetableViewProps) {
   const brandColor = profile.brandColor || DEFAULT_BRAND_COLOR;
   const hourCycle: 12 | 24 = profile.timeFormat === '12' ? 12 : 24;
@@ -58,6 +60,11 @@ export function TimetableView({
   const [endTime, setEndTime] = useState('09:30');
   const [room, setRoom] = useState('');
   const [color, setColor] = useState(brandColor);
+
+  useEffect(() => {
+    onModalOpenChange?.(modalOpen);
+    return () => onModalOpenChange?.(false);
+  }, [modalOpen, onModalOpenChange]);
 
   const openNew = (presetType: SlotType, presetDay = 1, isMonFri = false) => {
     setEditingId(null);
@@ -139,105 +146,107 @@ export function TimetableView({
   const order = profile.weekStart === 1 ? [1, 2, 3, 4, 5, 6, 0] : [0, 1, 2, 3, 4, 5, 6];
 
   return (
-    <div>
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-        <h2 className="text-2xl font-bold">ตารางเรียน</h2>
-        <div className="flex flex-wrap items-center gap-2">
-          <GlassButton size="sm" onClick={() => openNew('lunch', 1, true)}>
-            <span className="flex items-center gap-1">
-              <span className="material-symbols-outlined text-[16px] text-brand">restaurant</span>
-              <span>พักเที่ยง (จ.-ศ.)</span>
-            </span>
-          </GlassButton>
-          <GlassButton size="sm" onClick={() => openNew('free', 1, false)}>
-            <span className="flex items-center gap-1">
-              <span className="material-symbols-outlined text-[16px] text-neutral-500">
-                event_available
+    <>
+      <div className={modalOpen ? 'hidden' : ''}>
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <h2 className="text-2xl font-bold">ตารางเรียน</h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <GlassButton size="sm" onClick={() => openNew('lunch', 1, true)}>
+              <span className="flex items-center gap-1">
+                <span className="material-symbols-outlined text-[16px] text-brand">restaurant</span>
+                <span>พักเที่ยง (จ.-ศ.)</span>
               </span>
-              <span>คาบว่าง</span>
-            </span>
-          </GlassButton>
-          <GlassButton
-            size="sm"
-            material="tinted"
-            className="bg-brand text-white"
-            onClick={() => openNew('class', 1, false)}
-          >
-            <span className="flex items-center gap-1">
-              <span className="material-symbols-outlined text-[16px]">add</span>
-              <span>เพิ่มคาบเรียน</span>
-            </span>
-          </GlassButton>
+            </GlassButton>
+            <GlassButton size="sm" onClick={() => openNew('free', 1, false)}>
+              <span className="flex items-center gap-1">
+                <span className="material-symbols-outlined text-[16px] text-neutral-500">
+                  event_available
+                </span>
+                <span>คาบว่าง</span>
+              </span>
+            </GlassButton>
+            <GlassButton
+              size="sm"
+              material="tinted"
+              className="bg-brand text-white"
+              onClick={() => openNew('class', 1, false)}
+            >
+              <span className="flex items-center gap-1">
+                <span className="material-symbols-outlined text-[16px]">add</span>
+                <span>เพิ่มคาบเรียน</span>
+              </span>
+            </GlassButton>
+          </div>
         </div>
-      </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
-        {order.map((dayIdx) => {
-          const slots = timetable.filter((s) => Number(s.dayOfWeek) === dayIdx);
-          return (
-            <GlassCard key={dayIdx} className="p-3.5 flex flex-col gap-2 min-w-0">
-              <div className="flex items-center justify-between pb-2 border-b border-neutral-200/80 dark:border-white/10">
-                <h3 className={`font-bold text-sm ${dayIdx === 0 ? 'text-brand' : ''}`}>
-                  {DAY_NAMES_FULL[dayIdx]}
-                </h3>
-                <GlassButton size="sm" onClick={() => openNew('class', dayIdx, false)}>
-                  + เพิ่ม
-                </GlassButton>
-              </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+          {order.map((dayIdx) => {
+            const slots = timetable.filter((s) => Number(s.dayOfWeek) === dayIdx);
+            return (
+              <GlassCard key={dayIdx} className="p-3.5 flex flex-col gap-2 min-w-0">
+                <div className="flex items-center justify-between pb-2 border-b border-neutral-200/80 dark:border-white/10">
+                  <h3 className={`font-bold text-sm ${dayIdx === 0 ? 'text-brand' : ''}`}>
+                    {DAY_NAMES_FULL[dayIdx]}
+                  </h3>
+                  <GlassButton size="sm" onClick={() => openNew('class', dayIdx, false)}>
+                    + เพิ่ม
+                  </GlassButton>
+                </div>
 
-              {slots.length === 0 ? (
-                <p className="text-xs text-neutral-400 py-4 text-center">ว่าง</p>
-              ) : (
-                slots.map((slot) => {
-                  const isLunch = slot.slotType === 'lunch';
-                  const isFree = slot.slotType === 'free';
-                  return (
-                    <div
-                      key={slot.id}
-                      onClick={() => openEdit(slot)}
-                      className={`p-2.5 rounded-xl border hover:border-brand cursor-pointer transition flex items-start gap-2.5 min-w-0 ${
-                        isLunch || isFree
-                          ? 'border-dashed border-neutral-300 dark:border-neutral-700 bg-neutral-100/60 dark:bg-white/5'
-                          : 'border-neutral-200/80 dark:border-white/10'
-                      }`}
-                    >
-                      <span
-                        className="w-1.5 self-stretch rounded-full shrink-0"
-                        style={{
-                          backgroundColor: isFree ? '#A3A3A3' : slot.color || brandColor
-                        }}
-                      />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1 min-w-0">
-                          {isLunch && (
-                            <span className="material-symbols-outlined text-[15px] text-brand shrink-0">
-                              restaurant
-                            </span>
-                          )}
-                          {isFree && (
-                            <span className="material-symbols-outlined text-[15px] text-neutral-400 shrink-0">
-                              event_available
-                            </span>
-                          )}
-                          <div className="text-sm font-semibold thai-truncate min-w-0 flex-1">
-                            {slot.subject}
+                {slots.length === 0 ? (
+                  <p className="text-xs text-neutral-400 py-4 text-center">ว่าง</p>
+                ) : (
+                  slots.map((slot) => {
+                    const isLunch = slot.slotType === 'lunch';
+                    const isFree = slot.slotType === 'free';
+                    return (
+                      <div
+                        key={slot.id}
+                        onClick={() => openEdit(slot)}
+                        className={`p-2.5 rounded-xl border hover:border-brand cursor-pointer transition flex items-start gap-2.5 min-w-0 ${
+                          isLunch || isFree
+                            ? 'border-dashed border-neutral-300 dark:border-neutral-700 bg-neutral-100/60 dark:bg-white/5'
+                            : 'border-neutral-200/80 dark:border-white/10'
+                        }`}
+                      >
+                        <span
+                          className="w-1.5 self-stretch rounded-full shrink-0"
+                          style={{
+                            backgroundColor: isFree ? '#A3A3A3' : slot.color || brandColor
+                          }}
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1 min-w-0">
+                            {isLunch && (
+                              <span className="material-symbols-outlined text-[15px] text-brand shrink-0">
+                                restaurant
+                              </span>
+                            )}
+                            {isFree && (
+                              <span className="material-symbols-outlined text-[15px] text-neutral-400 shrink-0">
+                                event_available
+                              </span>
+                            )}
+                            <div className="text-sm font-semibold thai-truncate min-w-0 flex-1">
+                              {slot.subject}
+                            </div>
                           </div>
+                          <div className="text-xs text-neutral-500">
+                            {formatTimeDisplay(slot.startTime, profile.timeFormat)} -{' '}
+                            {formatTimeDisplay(slot.endTime, profile.timeFormat)}
+                          </div>
+                          {slot.room && (
+                            <div className="text-xs text-neutral-400 thai-truncate">{slot.room}</div>
+                          )}
                         </div>
-                        <div className="text-xs text-neutral-500">
-                          {formatTimeDisplay(slot.startTime, profile.timeFormat)} -{' '}
-                          {formatTimeDisplay(slot.endTime, profile.timeFormat)}
-                        </div>
-                        {slot.room && (
-                          <div className="text-xs text-neutral-400 thai-truncate">{slot.room}</div>
-                        )}
                       </div>
-                    </div>
-                  );
-                })
-              )}
-            </GlassCard>
-          );
-        })}
+                    );
+                  })
+                )}
+              </GlassCard>
+            );
+          })}
+        </div>
       </div>
 
       <GlassDialog open={modalOpen} onOpenChange={setModalOpen}>
@@ -375,6 +384,6 @@ export function TimetableView({
           </form>
         </GlassDialogContent>
       </GlassDialog>
-    </div>
+    </>
   );
 }
