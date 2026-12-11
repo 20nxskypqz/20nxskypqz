@@ -6,7 +6,6 @@ import {
   GlassCard
 } from '@/components/liquid-glass';
 import { Checkbox } from '@/components/liquid-glass/controls/Checkbox';
-import { GlassSearch, type GlassSearchLayer } from '@/components/liquid-glass/glass-search';
 import { GlassSelect } from '@/components/liquid-glass/glass-select';
 import {
   ITEM_TYPE_META,
@@ -39,7 +38,6 @@ interface CalendarSectionProps {
   filterCategory: string;
   items: VelaItem[];
   categories: Category[];
-  onChangeSearch: (q: string) => void;
   onChangeFilterCategory: (catId: string) => void;
   onPrevPeriod: () => void;
   onToday: () => void;
@@ -62,7 +60,6 @@ export function CalendarSection({
   filterCategory,
   items,
   categories,
-  onChangeSearch,
   onChangeFilterCategory,
   onPrevPeriod,
   onToday,
@@ -120,47 +117,6 @@ export function CalendarSection({
     { value: 'all', label: 'ทุกหมวดหมู่' },
     { value: 'none', label: 'ไม่มีหมวดหมู่' },
     ...categories.map((cat) => ({ value: cat.id, label: cat.name }))
-  ];
-
-  const searchLayers: GlassSearchLayer[] = [
-    {
-      value: 'event',
-      label: 'กิจกรรม',
-      icon: <span className="material-symbols-outlined text-[18px]">event</span>,
-      items: items
-        .filter((i) => i.type === 'event' || i.type === 'task')
-        .map((i) => ({
-          value: i.id,
-          label: i.title,
-          description: i.startDate,
-          keywords: [i.location || '', i.details || '']
-        }))
-    },
-    {
-      value: 'note',
-      label: 'โน้ต',
-      icon: <span className="material-symbols-outlined text-[18px]">sticky_note_2</span>,
-      items: items
-        .filter((i) => i.type === 'note')
-        .map((i) => ({
-          value: i.id,
-          label: i.title,
-          description: i.startDate,
-          keywords: [i.details || '']
-        }))
-    },
-    {
-      value: 'countdown',
-      label: 'นับถอยหลัง',
-      icon: <span className="material-symbols-outlined text-[18px]">hourglass_top</span>,
-      items: items
-        .filter((i) => i.type === 'countdown')
-        .map((i) => ({
-          value: i.id,
-          label: i.title,
-          description: i.startDate
-        }))
-    }
   ];
 
   const renderMonth = () => {
@@ -661,25 +617,10 @@ export function CalendarSection({
           <h2 className="text-lg sm:text-xl font-bold">{periodTitle}</h2>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-          <div className="flex-1 sm:flex-none">
-            <GlassSearch
-              label="ค้นหารายการ"
-              placeholder="ค้นหารายการ..."
-              empty="ไม่พบรายการที่ค้นหา"
-              layers={searchLayers}
-              limit={6}
-              className="w-full sm:w-64"
-              onQueryChange={onChangeSearch}
-              onAction={(hit) => {
-                const found = items.find((i) => i.id === hit.value);
-                if (found) onOpenItem(found);
-              }}
-            />
-          </div>
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end">
           <GlassSelect
             label={<span className="sr-only">หมวดหมู่</span>}
-            className="w-44"
+            className="flex-1 sm:flex-none sm:w-44"
             placeholder="ทุกหมวดหมู่"
             value={filterCategory}
             onValueChange={(v) => onChangeFilterCategory(v || 'all')}
@@ -688,7 +629,7 @@ export function CalendarSection({
           <GlassButton
             size="lg"
             material="tinted"
-            className="bg-brand text-white"
+            className="bg-brand text-white shrink-0"
             onClick={() => onQuickAdd(selectedDate, 'event')}
           >
             <span className="flex items-center gap-1">
@@ -803,7 +744,7 @@ export function CalendarSection({
                       className="relative p-3 rounded-xl border border-neutral-200/80 dark:border-white/10 hover:border-brand transition flex items-start gap-2.5"
                     >
                       {item.type === 'task' ? (
-                        <div className="pt-0.5 shrink-0">
+                        <div className="pt-0.5 pl-1 shrink-0">
                           <Checkbox
                             label=""
                             size="sm"
