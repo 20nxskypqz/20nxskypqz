@@ -13,6 +13,7 @@ import {
   GlassDropdownMenu,
   GlassDropdownMenuContent,
   GlassDropdownMenuItem,
+  GlassDropdownMenuSeparator,
   GlassDropdownMenuTrigger
 } from '@/components/liquid-glass/glass-dropdown-menu';
 import { GlassInput } from '@/components/liquid-glass/glass-input';
@@ -72,13 +73,13 @@ import type {
   ViewType
 } from '@/types/vela';
 
-const PRIMARY_TABS: Array<{ id: ViewType; label: string; icon: string }> = [
-  { id: 'dashboard', label: 'แดชบอร์ด', icon: 'dashboard' },
-  { id: 'agenda', label: 'รายการ', icon: 'view_agenda' },
-  { id: 'day', label: 'รายวัน', icon: 'today' },
-  { id: 'week', label: 'รายสัปดาห์', icon: 'view_week' },
-  { id: 'month', label: 'รายเดือน', icon: 'calendar_month' },
-  { id: 'year', label: 'รายปี', icon: 'calendar_view_month' }
+const PRIMARY_TABS: Array<{ id: ViewType; label: string; icon: string; estWidth: number }> = [
+  { id: 'dashboard', label: 'แดชบอร์ด', icon: 'dashboard', estWidth: 112 },
+  { id: 'agenda', label: 'รายการ', icon: 'view_agenda', estWidth: 96 },
+  { id: 'day', label: 'รายวัน', icon: 'today', estWidth: 92 },
+  { id: 'week', label: 'รายสัปดาห์', icon: 'view_week', estWidth: 116 },
+  { id: 'month', label: 'รายเดือน', icon: 'calendar_month', estWidth: 104 },
+  { id: 'year', label: 'รายปี', icon: 'calendar_view_month', estWidth: 84 }
 ];
 
 const EXTRA_MENU_ITEMS: Array<{ id: ViewType; label: string; icon: string }> = [
@@ -88,12 +89,16 @@ const EXTRA_MENU_ITEMS: Array<{ id: ViewType; label: string; icon: string }> = [
   { id: 'timetable', label: 'ตารางเรียน', icon: 'schedule' }
 ];
 
+const MENU_TRIGGER_RESERVE_PX = 160;
+const TABS_PADDING_PX = 16;
+
 export default function App() {
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [online, setOnline] = useState(navigator.onLine);
   const [profile, setProfile] = useState<UserProfile>(DEFAULT_PROFILE);
   const [view, setView] = useState<ViewType>('month');
+  const [visibleTabCount, setVisibleTabCount] = useState(PRIMARY_TABS.length);
   const [currentMonth, setCurrentMonth] = useState(
     () => new Date(new Date().getFullYear(), new Date().getMonth(), 1)
   );
@@ -126,6 +131,7 @@ export default function App() {
   const [editingItem, setEditingItem] = useState<VelaItem | null>(null);
   const [presetItemType, setPresetItemType] = useState<ItemType>('event');
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [childModalOpen, setChildModalOpen] = useState(false);
 
   const [subjectModalOpen, setSubjectModalOpen] = useState(false);
   const [editingSubject, setEditingSubject] = useState<Subject | null>(null);
@@ -146,6 +152,61 @@ export default function App() {
   const [deletingTodoList, setDeletingTodoList] = useState<TodoList | null>(null);
 
   const notifiedRef = useRef<Set<string>>(new Set());
+  const navRef = useRef<HTMLElement | null>(null);
+  const savedScrollYRef = useRef(0);
+  const prevModalOpenRef = useRef(false);
+
+  const appModalOpen =
+    itemModalOpen ||
+    settingsOpen ||
+    subjectModalOpen ||
+    categoryModalOpen ||
+    todoListModalOpen ||
+    Boolean(sectionModalList) ||
+    Boolean(deletingTodoList);
+
+  const anyModalOpen = appModalOpen || childModalOpen;
+
+  useEffect(() => {
+    setChildModalOpen(false);
+  }, [view]);
+
+  useEffect(() => {
+    if (anyModalOpen && !prevModalOpenRef.current) {
+      savedScrollYRef.current = window.scrollY;
+    } else if (!anyModalOpen && prevModalOpenRef.current) {
+      const y = savedScrollYRef.current;
+      requestAnimationFrame(() => window.scrollTo(0, y));
+    }
+    prevModalOpenRef.current = anyModalOpen;
+  }, [anyModalOpen]);
+
+  useEffect(() => {
+    const el = navRef.current;
+    if (!el || anyModalOpen) return;
+
+    const recalc = () => {
+      const width = el.clientWidth;
+      if (width <= 0) return;
+      const available = width - MENU_TRIGGER_RESERVE_PX - TABS_PADDING_PX;
+      let used = 0;
+      let count = 0;
+      for (const tab of PRIMARY_TABS) {
+        if (used + tab.estWidth <= available) {
+          used += tab.estWidth;
+          count += 1;
+        } else {
+          break;
+        }
+      }
+      setVisibleTabCount(Math.max(1, count));
+    };
+
+    recalc();
+    const ro = new ResizeObserver(recalc);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [user, authReady, anyModalOpen]);
 
   useEffect(() => {
     const savedTheme = (localStorage.getItem('vela_theme') as 'light' | 'dark') || 'light';
@@ -430,15 +491,25 @@ export default function App() {
 
   const isCalendarView =
     view === 'agenda' || view === 'day' || view === 'week' || view === 'month' || view === 'year';
-  const isPrimaryTab = PRIMARY_TABS.some((t) => t.id === view);
-  const activeExtra = EXTRA_MENU_ITEMS.find((item) => item.id === view);
+
+  const visibleTabs = PRIMARY_TABS.slice(0, visibleTabCount);
+  const overflowTabs = PRIMARY_TABS.slice(visibleTabCount);
+  const isVisiblePrimaryTab = visibleTabs.some((t) => t.id === view);
+  const activeMenuItem = [...overflowTabs, ...EXTRA_MENU_ITEMS].find((item) => item.id === view);
 
   return (
     <>
-      <div className="vela-ambient" aria-hidden="true" />
+      {anyModalOpen ? (
+        <div
+          className="fixed inset-0 z-30 bg-[#F4F5F8] dark:bg-[#09090C]"
+          aria-hidden="true"
+        />
+      ) : (
+        <div className="vela-ambient" aria-hidden="true" />
+      )}
 
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 pb-10 app-safe-top">
-        <header className="flex flex-wrap items-center justify-between gap-3 pb-4">
+      <div className={`max-w-7xl mx-auto px-3 sm:px-6 pb-10 app-safe-top ${appModalOpen ? 'hidden' : ''}`}>
+        <header className={`flex flex-wrap items-center justify-between gap-3 pb-4 ${anyModalOpen ? 'hidden' : ''}`}>
           <div className="flex items-center gap-3">
             <img
               src="./assets/icon.svg"
@@ -470,15 +541,18 @@ export default function App() {
           </GlassButton>
         </header>
 
-        <nav className="flex flex-wrap items-center justify-between gap-2 pb-4">
-          <div className="overflow-x-auto max-w-full py-1">
+        <nav
+          ref={navRef}
+          className={`flex items-center justify-between gap-2 pb-4 ${anyModalOpen ? 'hidden' : ''}`}
+        >
+          <div className="shrink-0 overflow-visible">
             <GlassTabs
               aria-label="มุมมองปฏิทิน"
-              value={isPrimaryTab ? view : null}
+              value={isVisiblePrimaryTab ? view : null}
               onValueChange={(v) => {
                 if (v) setView(v as ViewType);
               }}
-              options={PRIMARY_TABS.map((t) => ({
+              options={visibleTabs.map((t) => ({
                 value: t.id,
                 label: t.label,
                 icon: <span className="material-symbols-outlined text-[16px]">{t.icon}</span>
@@ -486,25 +560,34 @@ export default function App() {
             />
           </div>
 
-          <GlassDropdownMenu>
-            <GlassDropdownMenuTrigger className="h-10 px-4 text-sm font-semibold">
-              <span className="material-symbols-outlined text-[18px]">
-                {activeExtra ? activeExtra.icon : 'apps'}
-              </span>
-              <span>{activeExtra ? activeExtra.label : 'เครื่องมือ'}</span>
-              <span className="material-symbols-outlined text-[18px] opacity-60">
-                expand_more
-              </span>
-            </GlassDropdownMenuTrigger>
-            <GlassDropdownMenuContent align="end">
-              {EXTRA_MENU_ITEMS.map((item) => (
-                <GlassDropdownMenuItem key={item.id} onSelect={() => setView(item.id)}>
-                  <span className="material-symbols-outlined text-[18px]">{item.icon}</span>
-                  <span>{item.label}</span>
-                </GlassDropdownMenuItem>
-              ))}
-            </GlassDropdownMenuContent>
-          </GlassDropdownMenu>
+          <div className="shrink-0">
+            <GlassDropdownMenu>
+              <GlassDropdownMenuTrigger className="h-10 px-4 text-sm font-semibold">
+                <span className="material-symbols-outlined text-[18px]">
+                  {activeMenuItem ? activeMenuItem.icon : 'apps'}
+                </span>
+                <span>{activeMenuItem ? activeMenuItem.label : 'เครื่องมือ'}</span>
+                <span className="material-symbols-outlined text-[18px] opacity-60">
+                  expand_more
+                </span>
+              </GlassDropdownMenuTrigger>
+              <GlassDropdownMenuContent align="end">
+                {overflowTabs.map((tab) => (
+                  <GlassDropdownMenuItem key={tab.id} onSelect={() => setView(tab.id)}>
+                    <span className="material-symbols-outlined text-[18px]">{tab.icon}</span>
+                    <span>{tab.label}</span>
+                  </GlassDropdownMenuItem>
+                ))}
+                {overflowTabs.length > 0 && <GlassDropdownMenuSeparator />}
+                {EXTRA_MENU_ITEMS.map((item) => (
+                  <GlassDropdownMenuItem key={item.id} onSelect={() => setView(item.id)}>
+                    <span className="material-symbols-outlined text-[18px]">{item.icon}</span>
+                    <span>{item.label}</span>
+                  </GlassDropdownMenuItem>
+                ))}
+              </GlassDropdownMenuContent>
+            </GlassDropdownMenu>
+          </div>
         </nav>
 
         {isCalendarView ? (
@@ -585,6 +668,7 @@ export default function App() {
                 onDeleteSlot={async (id) => {
                   await removeTimetableSlot(user.uid, id);
                 }}
+                onModalOpenChange={setChildModalOpen}
               />
             )}
 
@@ -608,6 +692,7 @@ export default function App() {
                   else logs[dateKey] = true;
                   await saveHabit(user.uid, habit.id, { logs });
                 }}
+                onModalOpenChange={setChildModalOpen}
               />
             )}
 
