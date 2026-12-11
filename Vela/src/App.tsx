@@ -178,16 +178,9 @@ export default function App() {
     }
   }, []);
 
-  const switchView = useCallback(
-    (nextView: ViewType) => {
-      setView((prev) => {
-        if (prev === nextView) return prev;
-        triggerTransitionEffect();
-        return nextView;
-      });
-    },
-    [triggerTransitionEffect]
-  );
+  const switchView = useCallback((nextView: ViewType) => {
+    setView(nextView);
+  }, []);
 
   useEffect(() => {
     setChildModalOpen(false);
