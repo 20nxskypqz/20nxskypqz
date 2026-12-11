@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import {
   GlassButton,
   GlassButtonGroup,
@@ -34,6 +34,7 @@ interface HabitsViewProps {
   onSaveHabit: (habitId: string | null, data: Partial<Omit<Habit, 'id'>>) => Promise<void>;
   onDeleteHabit: (habitId: string) => Promise<void>;
   onToggleLog: (habit: Habit, dateKey: string) => Promise<void>;
+  onModalOpenChange?: (open: boolean) => void;
 }
 
 export function HabitsView({
@@ -43,13 +44,19 @@ export function HabitsView({
   onShiftWeek,
   onSaveHabit,
   onDeleteHabit,
-  onToggleLog
+  onToggleLog,
+  onModalOpenChange
 }: HabitsViewProps) {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [color, setColor] = useState(profile.brandColor || '#FF6411');
   const [targetDays, setTargetDays] = useState<number[]>([0, 1, 2, 3, 4, 5, 6]);
+
+  useEffect(() => {
+    onModalOpenChange?.(modalOpen);
+    return () => onModalOpenChange?.(false);
+  }, [modalOpen, onModalOpenChange]);
 
   const todayKey = formatDateKey(new Date());
   const baseDate = shiftDateKey(todayKey, weekOffset * 7);
@@ -116,117 +123,119 @@ export function HabitsView({
   };
 
   return (
-    <div>
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <div>
-          <h2 className="text-2xl font-bold">พฤติกรรม</h2>
-          <p className="text-xs text-neutral-500 mt-0.5">{rangeText}</p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <GlassButtonGroup aria-label="เปลี่ยนสัปดาห์">
-            <GlassButtonGroupItem aria-label="สัปดาห์ก่อนหน้า" onClick={() => onShiftWeek(-1)}>
-              <span className="material-symbols-outlined text-[19px]">chevron_left</span>
-            </GlassButtonGroupItem>
-            <GlassButtonGroupItem onClick={() => onShiftWeek(0)}>สัปดาห์นี้</GlassButtonGroupItem>
-            <GlassButtonGroupItem aria-label="สัปดาห์ถัดไป" onClick={() => onShiftWeek(1)}>
-              <span className="material-symbols-outlined text-[19px]">chevron_right</span>
-            </GlassButtonGroupItem>
-          </GlassButtonGroup>
-
-          <GlassButton
-            material="tinted"
-            className="bg-brand text-white"
-            onClick={() => openModal(null)}
-          >
-            <span className="flex items-center gap-1">
-              <span className="material-symbols-outlined text-[18px]">add</span>
-              <span>เพิ่มพฤติกรรม</span>
-            </span>
-          </GlassButton>
-        </div>
-      </div>
-
-      {habits.length === 0 ? (
-        <GlassCard className="p-12 text-center text-sm text-neutral-400">
-          ยังไม่มีพฤติกรรมที่ติดตาม กดปุ่มด้านบนเพื่อเริ่มสร้าง
-        </GlassCard>
-      ) : (
-        <GlassCard className="overflow-x-auto p-0">
-          <div className="min-w-[560px] divide-y divide-neutral-200/80 dark:divide-white/10">
-            <div className="grid grid-cols-12 items-center p-3 bg-neutral-100/50 dark:bg-white/5 text-xs font-semibold text-neutral-500">
-              <div className="col-span-4">พฤติกรรม</div>
-              {days.map((d) => (
-                <div
-                  key={d.key}
-                  className={`col-span-1 text-center ${d.key === todayKey ? 'text-brand font-bold' : ''}`}
-                >
-                  <div>{DAY_NAMES_SHORT[d.date.getDay()]}</div>
-                  <div>{d.date.getDate()}</div>
-                </div>
-              ))}
-              <div className="col-span-1 text-center">สะสม</div>
-            </div>
-
-            {habits.map((habit) => {
-              const tDays =
-                Array.isArray(habit.targetDays) && habit.targetDays.length > 0
-                  ? habit.targetDays
-                  : [0, 1, 2, 3, 4, 5, 6];
-              const totalDone = habit.logs ? Object.values(habit.logs).filter(Boolean).length : 0;
-
-              return (
-                <div key={habit.id} className="grid grid-cols-12 items-center p-3">
-                  <div
-                    onClick={() => openModal(habit)}
-                    className="col-span-4 pr-2 cursor-pointer min-w-0"
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span
-                        className="w-3 h-3 rounded-full shrink-0"
-                        style={{ backgroundColor: habit.color || profile.brandColor }}
-                      />
-                      <span className="text-sm font-semibold thai-truncate min-w-0 flex-1">
-                        {habit.name}
-                      </span>
-                    </div>
-                    <div className="text-[11px] text-neutral-400 pl-5">
-                      {tDays.length === 7 ? 'ทุกวัน' : tDays.map((i) => DAY_NAMES_SHORT[i]).join(' ')}
-                    </div>
-                  </div>
-
-                  {days.map((d) => {
-                    const scheduled = tDays.includes(d.date.getDay());
-                    const done = Boolean(habit.logs && habit.logs[d.key]);
-                    return (
-                      <div key={d.key} className="col-span-1 flex justify-center">
-                        <button
-                          type="button"
-                          onClick={() => onToggleLog(habit, d.key)}
-                          style={done ? { backgroundColor: habit.color || profile.brandColor } : undefined}
-                          className={`w-8 h-8 rounded-lg border flex items-center justify-center transition ${
-                            done
-                              ? 'text-white border-transparent'
-                              : scheduled
-                                ? 'border-neutral-300 dark:border-neutral-600 hover:border-brand'
-                                : 'border-dashed border-neutral-200 dark:border-neutral-800 opacity-35 hover:opacity-80'
-                          }`}
-                        >
-                          {done && <span className="material-symbols-outlined text-[18px]">check</span>}
-                        </button>
-                      </div>
-                    );
-                  })}
-
-                  <div className="col-span-1 text-center text-xs font-bold text-brand">
-                    {totalDone} วัน
-                  </div>
-                </div>
-              );
-            })}
+    <>
+      <div className={modalOpen ? 'hidden' : ''}>
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 className="text-2xl font-bold">พฤติกรรม</h2>
+            <p className="text-xs text-neutral-500 mt-0.5">{rangeText}</p>
           </div>
-        </GlassCard>
-      )}
+
+          <div className="flex items-center gap-2">
+            <GlassButtonGroup aria-label="เปลี่ยนสัปดาห์">
+              <GlassButtonGroupItem aria-label="สัปดาห์ก่อนหน้า" onClick={() => onShiftWeek(-1)}>
+                <span className="material-symbols-outlined text-[19px]">chevron_left</span>
+              </GlassButtonGroupItem>
+              <GlassButtonGroupItem onClick={() => onShiftWeek(0)}>สัปดาห์นี้</GlassButtonGroupItem>
+              <GlassButtonGroupItem aria-label="สัปดาห์ถัดไป" onClick={() => onShiftWeek(1)}>
+                <span className="material-symbols-outlined text-[19px]">chevron_right</span>
+              </GlassButtonGroupItem>
+            </GlassButtonGroup>
+
+            <GlassButton
+              material="tinted"
+              className="bg-brand text-white"
+              onClick={() => openModal(null)}
+            >
+              <span className="flex items-center gap-1">
+                <span className="material-symbols-outlined text-[18px]">add</span>
+                <span>เพิ่มพฤติกรรม</span>
+              </span>
+            </GlassButton>
+          </div>
+        </div>
+
+        {habits.length === 0 ? (
+          <GlassCard className="p-12 text-center text-sm text-neutral-400">
+            ยังไม่มีพฤติกรรมที่ติดตาม กดปุ่มด้านบนเพื่อเริ่มสร้าง
+          </GlassCard>
+        ) : (
+          <GlassCard className="overflow-x-auto p-0">
+            <div className="min-w-[560px] divide-y divide-neutral-200/80 dark:divide-white/10">
+              <div className="grid grid-cols-12 items-center p-3 bg-neutral-100/50 dark:bg-white/5 text-xs font-semibold text-neutral-500">
+                <div className="col-span-4">พฤติกรรม</div>
+                {days.map((d) => (
+                  <div
+                    key={d.key}
+                    className={`col-span-1 text-center ${d.key === todayKey ? 'text-brand font-bold' : ''}`}
+                  >
+                    <div>{DAY_NAMES_SHORT[d.date.getDay()]}</div>
+                    <div>{d.date.getDate()}</div>
+                  </div>
+                ))}
+                <div className="col-span-1 text-center">สะสม</div>
+              </div>
+
+              {habits.map((habit) => {
+                const tDays =
+                  Array.isArray(habit.targetDays) && habit.targetDays.length > 0
+                    ? habit.targetDays
+                    : [0, 1, 2, 3, 4, 5, 6];
+                const totalDone = habit.logs ? Object.values(habit.logs).filter(Boolean).length : 0;
+
+                return (
+                  <div key={habit.id} className="grid grid-cols-12 items-center p-3">
+                    <div
+                      onClick={() => openModal(habit)}
+                      className="col-span-4 pr-2 cursor-pointer min-w-0"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span
+                          className="w-3 h-3 rounded-full shrink-0"
+                          style={{ backgroundColor: habit.color || profile.brandColor }}
+                        />
+                        <span className="text-sm font-semibold thai-truncate min-w-0 flex-1">
+                          {habit.name}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-neutral-400 pl-5">
+                        {tDays.length === 7 ? 'ทุกวัน' : tDays.map((i) => DAY_NAMES_SHORT[i]).join(' ')}
+                      </div>
+                    </div>
+
+                    {days.map((d) => {
+                      const scheduled = tDays.includes(d.date.getDay());
+                      const done = Boolean(habit.logs && habit.logs[d.key]);
+                      return (
+                        <div key={d.key} className="col-span-1 flex justify-center">
+                          <button
+                            type="button"
+                            onClick={() => onToggleLog(habit, d.key)}
+                            style={done ? { backgroundColor: habit.color || profile.brandColor } : undefined}
+                            className={`w-8 h-8 rounded-lg border flex items-center justify-center transition ${
+                              done
+                                ? 'text-white border-transparent'
+                                : scheduled
+                                  ? 'border-neutral-300 dark:border-neutral-600 hover:border-brand'
+                                  : 'border-dashed border-neutral-200 dark:border-neutral-800 opacity-35 hover:opacity-80'
+                            }`}
+                          >
+                            {done && <span className="material-symbols-outlined text-[18px]">check</span>}
+                          </button>
+                        </div>
+                      );
+                    })}
+
+                    <div className="col-span-1 text-center text-xs font-bold text-brand">
+                      {totalDone} วัน
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </GlassCard>
+        )}
+      </div>
 
       <GlassDialog open={modalOpen} onOpenChange={setModalOpen}>
         <GlassDialogContent className="w-[min(26rem,calc(100%-1.5rem))]">
@@ -304,6 +313,6 @@ export function HabitsView({
           </form>
         </GlassDialogContent>
       </GlassDialog>
-    </div>
+    </>
   );
 }
