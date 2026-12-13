@@ -56,9 +56,11 @@ export function SettingsModal({
   const [timeFormat, setTimeFormat] = useState<'24' | '12'>(profile.timeFormat);
   const [yearFormat, setYearFormat] = useState<'be' | 'ad'>(profile.yearFormat);
   const [showHolidays, setShowHolidays] = useState(profile.showHolidays);
+  const [showWanPhra, setShowWanPhra] = useState(profile.showWanPhra ?? profile.showLunar ?? true);
   const [showLunar, setShowLunar] = useState(profile.showLunar);
   const [notificationsEnabled, setNotificationsEnabled] = useState(profile.notificationsEnabled);
   const [defaultReminders, setDefaultReminders] = useState<number[]>(profile.defaultReminders);
+  const [showCustomInput, setShowCustomInput] = useState(false);
   const [customMin, setCustomMin] = useState('');
 
   useEffect(() => {
@@ -70,11 +72,13 @@ export function SettingsModal({
     setTimeFormat(profile.timeFormat || '24');
     setYearFormat(profile.yearFormat || 'be');
     setShowHolidays(Boolean(profile.showHolidays));
+    setShowWanPhra(Boolean(profile.showWanPhra ?? profile.showLunar ?? true));
     setShowLunar(Boolean(profile.showLunar));
     setNotificationsEnabled(Boolean(profile.notificationsEnabled));
     setDefaultReminders(
       Array.isArray(profile.defaultReminders) ? [...profile.defaultReminders] : [15]
     );
+    setShowCustomInput(false);
     setCustomMin('');
   }, [open, profile]);
 
@@ -94,16 +98,16 @@ export function SettingsModal({
     onClose();
   };
 
-  const presetMinutes = REMINDER_PRESETS.map((p) => p.minutes as number);
-  const allReminderOptions = [
-    ...presetMinutes,
-    ...defaultReminders.filter((m) => !presetMinutes.includes(m)).sort((a, b) => a - b)
+  const reminderDropdownOptions = [
+    ...REMINDER_PRESETS.filter((p) => !defaultReminders.includes(p.minutes)).map((p) => ({
+      value: String(p.minutes),
+      label: p.label
+    })),
+    { value: '__custom__', label: '+ กำหนดเวลาเอง (นาที)...' }
   ];
 
-  const toggleReminder = (min: number) => {
-    setDefaultReminders((prev) =>
-      prev.includes(min) ? prev.filter((v) => v !== min) : [...prev, min].sort((a, b) => a - b)
-    );
+  const removeReminder = (min: number) => {
+    setDefaultReminders((prev) => prev.filter((v) => v !== min));
   };
 
   const addCustomReminder = () => {
@@ -113,6 +117,7 @@ export function SettingsModal({
       setDefaultReminders((prev) => [...prev, val].sort((a, b) => a - b));
     }
     setCustomMin('');
+    setShowCustomInput(false);
   };
 
   const handleSubmit = async (e: FormEvent) => {
@@ -130,6 +135,7 @@ export function SettingsModal({
       timeFormat,
       yearFormat,
       showHolidays,
+      showWanPhra,
       showLunar,
       notificationsEnabled: finalNotif,
       defaultReminders
@@ -238,67 +244,115 @@ export function SettingsModal({
               />
             </div>
 
-            <div className="space-y-3 pt-1 pl-1">
-              <Switch
-                label="แสดงวันหยุดราชการไทย"
-                checked={showHolidays}
-                onChange={setShowHolidays}
-                color={brandColor}
-                size="sm"
-              />
-              <Switch
-                label="แสดงวันพระและข้างขึ้นข้างแรม"
-                checked={showLunar}
-                onChange={setShowLunar}
-                color={brandColor}
-                size="sm"
-              />
-              <Switch
-                label="เปิดการแจ้งเตือนกิจกรรม"
-                checked={notificationsEnabled}
-                onChange={setNotificationsEnabled}
-                color={brandColor}
-                size="sm"
-              />
+            <div className="flex flex-col gap-3.5 pt-2 pl-1">
+              <div className="min-h-[32px] flex items-center">
+                <Switch
+                  label="แสดงวันหยุดราชการไทย"
+                  checked={showHolidays}
+                  onChange={setShowHolidays}
+                  color={brandColor}
+                  size="sm"
+                />
+              </div>
+              <div className="min-h-[32px] flex items-center">
+                <Switch
+                  label="แสดงวันพระ"
+                  checked={showWanPhra}
+                  onChange={setShowWanPhra}
+                  color={brandColor}
+                  size="sm"
+                />
+              </div>
+              <div className="min-h-[32px] flex items-center">
+                <Switch
+                  label="แสดงวันข้างขึ้นข้างแรม"
+                  checked={showLunar}
+                  onChange={setShowLunar}
+                  color={brandColor}
+                  size="sm"
+                />
+              </div>
+              <div className="min-h-[32px] flex items-center">
+                <Switch
+                  label="เปิดการแจ้งเตือนกิจกรรม"
+                  checked={notificationsEnabled}
+                  onChange={setNotificationsEnabled}
+                  color={brandColor}
+                  size="sm"
+                />
+              </div>
             </div>
 
-            <div>
-              <label className="block text-xs text-neutral-500 mb-1.5">
-                เวลาแจ้งเตือนเริ่มต้น (เลือกได้หลายเวลา)
-              </label>
-              <div className="flex flex-wrap gap-1.5 mb-2">
-                {allReminderOptions.map((min) => {
-                  const active = defaultReminders.includes(min);
-                  return (
-                    <GlassButton
+            <div className="space-y-2">
+              <GlassSelect
+                label="เวลาแจ้งเตือนเริ่มต้น"
+                placeholder="เลือกเพิ่มเวลาแจ้งเตือน..."
+                className="w-full"
+                value={null}
+                onValueChange={(v) => {
+                  if (!v) return;
+                  if (v === '__custom__') {
+                    setShowCustomInput(true);
+                    return;
+                  }
+                  const num = Number(v);
+                  if (Number.isFinite(num) && !defaultReminders.includes(num)) {
+                    setDefaultReminders((prev) => [...prev, num].sort((a, b) => a - b));
+                  }
+                }}
+                options={reminderDropdownOptions}
+              />
+
+              {showCustomInput && (
+                <div className="flex items-center gap-2 pt-1">
+                  <GlassInput
+                    type="number"
+                    size="sm"
+                    min={1}
+                    max={43200}
+                    clearable={false}
+                    value={customMin}
+                    onValueChange={setCustomMin}
+                    placeholder="จำนวนนาที"
+                    className="w-36"
+                  />
+                  <GlassButton
+                    type="button"
+                    size="sm"
+                    material="tinted"
+                    className="bg-brand text-white"
+                    onClick={addCustomReminder}
+                  >
+                    เพิ่ม
+                  </GlassButton>
+                  <GlassButton type="button" size="sm" onClick={() => setShowCustomInput(false)}>
+                    ยกเลิก
+                  </GlassButton>
+                </div>
+              )}
+
+              {defaultReminders.length === 0 ? (
+                <p className="text-xs text-neutral-400">ยังไม่ได้ตั้งเวลาแจ้งเตือนเริ่มต้น</p>
+              ) : (
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {defaultReminders.map((min) => (
+                    <span
                       key={min}
-                      type="button"
-                      size="sm"
-                      material={active ? 'tinted' : 'clear'}
-                      className={active ? 'bg-brand text-white' : ''}
-                      onClick={() => toggleReminder(min)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-brand/15 text-brand border border-brand/30"
                     >
-                      {formatReminderLabel(min)}
-                    </GlassButton>
-                  );
-                })}
-              </div>
-              <div className="flex items-center gap-2">
-                <GlassInput
-                  type="number"
-                  size="sm"
-                  min={1}
-                  max={43200}
-                  clearable={false}
-                  value={customMin}
-                  onValueChange={setCustomMin}
-                  placeholder="กำหนดเอง (นาที)"
-                  className="w-40"
-                />
-                <GlassButton type="button" size="sm" onClick={addCustomReminder}>
-                  + เพิ่มเวลา
-                </GlassButton>
-              </div>
+                      <span>{formatReminderLabel(min)}</span>
+                      <button
+                        type="button"
+                        aria-label={`ลบแจ้งเตือน ${formatReminderLabel(min)}`}
+                        onClick={() => removeReminder(min)}
+                        className="hover:opacity-70 flex items-center"
+                      >
+                        <span className="material-symbols-outlined text-[14px]">close</span>
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div className="pt-2 border-t border-neutral-200/80 dark:border-white/10">

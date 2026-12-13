@@ -12,7 +12,7 @@ export type ViewType =
 
 export type ItemType = 'event' | 'task' | 'note' | 'countdown';
 export type RecurrenceType = 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly';
-export type PriorityType = 'normal' | 'high';
+export type PriorityType = "low" | "medium" | "high" | "normal";
 export type SlotType = 'class' | 'lunch' | 'free';
 
 export interface UserProfile {
@@ -23,6 +23,7 @@ export interface UserProfile {
   timeFormat: '24' | '12';
   yearFormat: 'be' | 'ad';
   showHolidays: boolean;
+  showWanPhra?: boolean;
   showLunar: boolean;
   notificationsEnabled: boolean;
   defaultReminders: number[];

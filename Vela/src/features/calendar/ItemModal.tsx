@@ -42,9 +42,39 @@ const RECURRENCE_OPTIONS = [
 ];
 
 const PRIORITY_OPTIONS = [
-  { value: 'normal', label: 'ปกติ' },
-  { value: 'high', label: 'ด่วน' }
+  {
+    value: 'low',
+    label: (
+      <span className="inline-flex items-center gap-2">
+        <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0" />
+        <span>น้อย</span>
+      </span>
+    )
+  },
+  {
+    value: 'medium',
+    label: (
+      <span className="inline-flex items-center gap-2">
+        <span className="w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0" />
+        <span>ปานกลาง</span>
+      </span>
+    )
+  },
+  {
+    value: 'high',
+    label: (
+      <span className="inline-flex items-center gap-2">
+        <span className="w-2.5 h-2.5 rounded-full bg-red-500 shrink-0" />
+        <span>มาก</span>
+      </span>
+    )
+  }
 ];
+
+function normalizePriority(p?: PriorityType): 'low' | 'medium' | 'high' {
+  if (p === 'low' || p === 'high' || p === 'medium') return p;
+  return 'medium';
+}
 
 export function ItemModal({
   open,
@@ -69,10 +99,11 @@ export function ItemModal({
   const [endDate, setEndDate] = useState(selectedDate);
   const [endTime, setEndTime] = useState('10:00');
   const [categoryId, setCategoryId] = useState('');
-  const [priority, setPriority] = useState<PriorityType>('normal');
+  const [priority, setPriority] = useState<'low' | 'medium' | 'high'>('medium');
   const [location, setLocation] = useState('');
   const [link, setLink] = useState('');
   const [reminders, setReminders] = useState<number[]>([15]);
+  const [showCustomInput, setShowCustomInput] = useState(false);
   const [customMin, setCustomMin] = useState('');
   const [details, setDetails] = useState('');
 
@@ -89,7 +120,7 @@ export function ItemModal({
       setEndDate(existing.endDate || existing.startDate || selectedDate);
       setEndTime(existing.endTime || '10:00');
       setCategoryId(existing.categoryId || '');
-      setPriority(existing.priority || 'normal');
+      setPriority(normalizePriority(existing.priority));
       setLocation(existing.location || '');
       setLink(existing.link || '');
       setReminders(
@@ -107,12 +138,13 @@ export function ItemModal({
       setEndDate(selectedDate);
       setEndTime('10:00');
       setCategoryId('');
-      setPriority('normal');
+      setPriority('medium');
       setLocation('');
       setLink('');
       setReminders([...defaultReminders]);
       setDetails('');
     }
+    setShowCustomInput(false);
     setCustomMin('');
   }, [open, existing, presetType, selectedDate, defaultReminders]);
 
@@ -121,10 +153,12 @@ export function ItemModal({
   const isCountdown = type === 'countdown';
   const hourCycle: 12 | 24 = timeFormat === '12' ? 12 : 24;
 
-  const presetMinutes = REMINDER_PRESETS.map((p) => p.minutes as number);
-  const allReminderOptions = [
-    ...presetMinutes,
-    ...reminders.filter((m) => !presetMinutes.includes(m)).sort((a, b) => a - b)
+  const reminderDropdownOptions = [
+    ...REMINDER_PRESETS.filter((p) => !reminders.includes(p.minutes)).map((p) => ({
+      value: String(p.minutes),
+      label: p.label
+    })),
+    { value: '__custom__', label: '+ กำหนดเวลาเอง (นาที)...' }
   ];
 
   const categoryOptions = [
@@ -132,10 +166,8 @@ export function ItemModal({
     ...categories.map((cat) => ({ value: cat.id, label: cat.name }))
   ];
 
-  const toggleReminder = (min: number) => {
-    setReminders((prev) =>
-      prev.includes(min) ? prev.filter((v) => v !== min) : [...prev, min].sort((a, b) => a - b)
-    );
+  const removeReminder = (min: number) => {
+    setReminders((prev) => prev.filter((v) => v !== min));
   };
 
   const addCustomReminder = () => {
@@ -145,6 +177,7 @@ export function ItemModal({
       setReminders((prev) => [...prev, val].sort((a, b) => a - b));
     }
     setCustomMin('');
+    setShowCustomInput(false);
   };
 
   const handleStartReelChange = (val: string | null) => {
@@ -182,7 +215,7 @@ export function ItemModal({
       endDate: isEvent ? endDate || startDate : startDate,
       endTime: isEvent && !finalAllDay ? endTime : '',
       categoryId,
-      priority: isNote ? 'normal' : priority,
+      priority: isNote ? 'low' : priority,
       location: isEvent ? location.trim() : '',
       link: sanitizeUrl(link),
       reminders: isNote ? [] : reminders,
@@ -335,7 +368,9 @@ export function ItemModal({
                   label="ความสำคัญ"
                   className="w-full"
                   value={priority}
-                  onValueChange={(v) => v && setPriority(v as PriorityType)}
+                  onValueChange={(v) => {
+                    if (v === 'low' || v === 'medium' || v === 'high') setPriority(v);
+                  }}
                   options={PRIORITY_OPTIONS}
                 />
               )}
@@ -371,43 +406,76 @@ export function ItemModal({
             </div>
 
             {!isNote && (
-              <div>
-                <label className="block text-xs text-neutral-500 mb-1.5">
-                  แจ้งเตือนล่วงหน้า (เลือกได้หลายเวลา)
-                </label>
-                <div className="flex flex-wrap gap-1.5 mb-2">
-                  {allReminderOptions.map((min) => {
-                    const active = reminders.includes(min);
-                    return (
-                      <GlassButton
+              <div className="space-y-2">
+                <GlassSelect
+                  label="แจ้งเตือนล่วงหน้า"
+                  placeholder="เลือกเพิ่มเวลาแจ้งเตือน..."
+                  className="w-full"
+                  value={null}
+                  onValueChange={(v) => {
+                    if (!v) return;
+                    if (v === '__custom__') {
+                      setShowCustomInput(true);
+                      return;
+                    }
+                    const num = Number(v);
+                    if (Number.isFinite(num) && !reminders.includes(num)) {
+                      setReminders((prev) => [...prev, num].sort((a, b) => a - b));
+                    }
+                  }}
+                  options={reminderDropdownOptions}
+                />
+
+                {showCustomInput && (
+                  <div className="flex items-center gap-2 pt-1">
+                    <GlassInput
+                      type="number"
+                      size="sm"
+                      min={1}
+                      max={43200}
+                      clearable={false}
+                      value={customMin}
+                      onValueChange={setCustomMin}
+                      placeholder="จำนวนนาที"
+                      className="w-36"
+                    />
+                    <GlassButton
+                      type="button"
+                      size="sm"
+                      material="tinted"
+                      className="bg-brand text-white"
+                      onClick={addCustomReminder}
+                    >
+                      เพิ่ม
+                    </GlassButton>
+                    <GlassButton type="button" size="sm" onClick={() => setShowCustomInput(false)}>
+                      ยกเลิก
+                    </GlassButton>
+                  </div>
+                )}
+
+                {reminders.length === 0 ? (
+                  <p className="text-xs text-neutral-400">ไม่แจ้งเตือน</p>
+                ) : (
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {reminders.map((min) => (
+                      <span
                         key={min}
-                        type="button"
-                        size="sm"
-                        material={active ? 'tinted' : 'clear'}
-                        className={active ? 'bg-brand text-white' : ''}
-                        onClick={() => toggleReminder(min)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-brand/15 text-brand border border-brand/30"
                       >
-                        {formatReminderLabel(min)}
-                      </GlassButton>
-                    );
-                  })}
-                </div>
-                <div className="flex items-center gap-2">
-                  <GlassInput
-                    type="number"
-                    size="sm"
-                    min={1}
-                    max={43200}
-                    clearable={false}
-                    value={customMin}
-                    onValueChange={setCustomMin}
-                    placeholder="กำหนดเอง (นาที)"
-                    className="w-40"
-                  />
-                  <GlassButton type="button" size="sm" onClick={addCustomReminder}>
-                    + เพิ่มเวลา
-                  </GlassButton>
-                </div>
+                        <span>{formatReminderLabel(min)}</span>
+                        <button
+                          type="button"
+                          aria-label={`ลบแจ้งเตือน ${formatReminderLabel(min)}`}
+                          onClick={() => removeReminder(min)}
+                          className="hover:opacity-70 flex items-center"
+                        >
+                          <span className="material-symbols-outlined text-[14px]">close</span>
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
 

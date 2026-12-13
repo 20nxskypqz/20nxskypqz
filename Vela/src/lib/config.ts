@@ -1,6 +1,6 @@
 import type { UserProfile } from '@/types/vela';
 
-export const APP_VERSION = "Version 0.26.12.11.19";
+export const APP_VERSION = 'Version 0.26.12.13.20';
 
 export const FIREBASE_CONFIG = {
   apiKey: 'AIzaSyCvRul6OMC1mJo7M8-4-FDhjBb5y78hiRI',
@@ -35,6 +35,7 @@ export const DEFAULT_PROFILE: UserProfile = {
   timeFormat: '24',
   yearFormat: 'be',
   showHolidays: true,
+  showWanPhra: true,
   showLunar: true,
   notificationsEnabled: false,
   defaultReminders: [15]

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { GlassBadge, GlassButton } from '@/components/liquid-glass';
+import { GlassButton } from '@/components/liquid-glass';
 import { VelaCard } from '@/components/VelaCard';
 import { ITEM_TYPE_META, getItemsForDate } from '@/lib/calendar-utils';
 import {
@@ -15,6 +15,7 @@ import type {
   Category,
   Habit,
   ItemType,
+  PriorityType,
   TimetableSlot,
   TodoItem,
   UserProfile,
@@ -33,6 +34,16 @@ interface DashboardViewProps {
   onHideCountdown?: (item: VelaItem) => void;
 }
 
+function getPriorityBadge(priority?: PriorityType) {
+  if (priority === 'high') {
+    return { label: 'มาก', cls: 'bg-red-500 text-white' };
+  }
+  if (priority === 'low') {
+    return { label: 'น้อย', cls: 'bg-emerald-500 text-white' };
+  }
+  return { label: 'ปานกลาง', cls: 'bg-amber-400 text-neutral-900' };
+}
+
 function calcLiveCountdown(item: VelaItem, nowMs: number) {
   const [y, m, d] = (item.startDate || '').split('-').map(Number);
   if (!y || !m || !d) {
@@ -42,7 +53,7 @@ function calcLiveCountdown(item: VelaItem, nowMs: number) {
     !item.allDay && item.startTime ? item.startTime.split(':').map(Number) : [0, 0];
   const target = new Date(y, m - 1, d, hh || 0, mm || 0, 0, 0);
   const now = new Date(nowMs);
-  const isPast = now.getTime() > target.getTime();
+  const isPast = now.getTime() >= target.getTime();
 
   const from = isPast ? target : now;
   const to = isPast ? now : target;
@@ -105,7 +116,7 @@ export function DashboardView({
   onHideCountdown
 }: DashboardViewProps) {
   const [nowMs, setNowMs] = useState(() => Date.now());
-  const countdowns = items.filter((i) => i.type === "countdown" && !i.completed);
+  const countdowns = items.filter((i) => i.type === 'countdown' && !i.completed);
 
   useEffect(() => {
     if (countdowns.length === 0) return;
@@ -181,6 +192,7 @@ export function DashboardView({
             <div className="space-y-2">
               {todayItems.map((item) => {
                 const meta = ITEM_TYPE_META[item.type] || ITEM_TYPE_META.event;
+                const pBadge = item.type !== 'note' ? getPriorityBadge(item.priority) : null;
                 return (
                   <div
                     key={item.id}
@@ -201,10 +213,12 @@ export function DashboardView({
                       >
                         {item.title}
                       </span>
-                      {item.priority === 'high' && (
-                        <GlassBadge className="w-14 bg-brand text-white shrink-0" dotColor="#ffffff">
-                          ด่วน
-                        </GlassBadge>
+                      {pBadge && (
+                        <span
+                          className={`text-[10px] px-1.5 py-0.5 rounded-full font-semibold shrink-0 ${pBadge.cls}`}
+                        >
+                          {pBadge.label}
+                        </span>
                       )}
                     </div>
                     <span className="text-xs text-neutral-400 shrink-0">
@@ -344,19 +358,23 @@ export function DashboardView({
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
                         <span className="text-[11px] text-neutral-400">
-                          {bd.isPast ? "ผ่านมาแล้ว" : "เหลือเวลา"}
+                          {bd.isPast ? 'ผ่านมาแล้ว' : 'เหลือเวลา'}
                         </span>
-                        <button
-                          type="button"
-                          title="ซ่อนรายการนับถอยหลัง"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onHideCountdown?.(cd);
-                          }}
-                          className="text-neutral-400 hover:text-brand flex items-center transition"
-                        >
-                          <span className="material-symbols-outlined text-[16px]">visibility_off</span>
-                        </button>
+                        {bd.isPast && (
+                          <button
+                            type="button"
+                            title="ซ่อนรายการนับถอยหลัง"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onHideCountdown?.(cd);
+                            }}
+                            className="text-neutral-400 hover:text-brand flex items-center transition"
+                          >
+                            <span className="material-symbols-outlined text-[16px]">
+                              visibility_off
+                            </span>
+                          </button>
+                        )}
                       </div>
                     </div>
                     <div className={`grid ${gridCols} gap-1.5 text-center`}>

@@ -1,10 +1,9 @@
-import { VelaCard } from "@/components/VelaCard";
 import {
-  GlassBadge,
   GlassButton,
   GlassButtonGroup,
   GlassButtonGroupItem
 } from '@/components/liquid-glass';
+import { VelaCard } from '@/components/VelaCard';
 import { Checkbox } from '@/components/liquid-glass/controls/Checkbox';
 import { GlassSelect } from '@/components/liquid-glass/glass-select';
 import {
@@ -27,7 +26,7 @@ import {
   getThaiHoliday,
   parseDateKey
 } from '@/lib/thai-calendar';
-import type { Category, ItemType, UserProfile, VelaItem, ViewType } from '@/types/vela';
+import type { Category, ItemType, PriorityType, UserProfile, VelaItem, ViewType } from '@/types/vela';
 
 interface CalendarSectionProps {
   view: Extract<ViewType, 'agenda' | 'day' | 'week' | 'month' | 'year'>;
@@ -49,6 +48,16 @@ interface CalendarSectionProps {
   onQuickAdd: (dateKey?: string, presetType?: ItemType) => void;
   onToggleTask: (item: VelaItem) => void;
   onMoveItem: (itemId: string, targetDateKey: string) => void;
+}
+
+function getPriorityBadge(priority?: PriorityType) {
+  if (priority === 'high') {
+    return { label: 'มาก', cls: 'bg-red-500 text-white' };
+  }
+  if (priority === 'low') {
+    return { label: 'น้อย', cls: 'bg-emerald-500 text-white' };
+  }
+  return { label: 'ปานกลาง', cls: 'bg-amber-400 text-neutral-900' };
 }
 
 export function CalendarSection({
@@ -75,6 +84,8 @@ export function CalendarSection({
   const todayKey = formatDateKey(new Date());
   const q = searchQuery.trim().toLowerCase();
   const brandColor = profile.brandColor || DEFAULT_BRAND_COLOR;
+  const showWanPhra = Boolean(profile.showWanPhra ?? profile.showLunar ?? true);
+  const showLunar = Boolean(profile.showLunar);
 
   const filteredItems = items.filter((item) => {
     if (filterCategory === 'none' && item.categoryId) return false;
@@ -109,9 +120,17 @@ export function CalendarSection({
 
   const selectedDateObj = parseDateKey(selectedDate);
   const selectedHoliday = profile.showHolidays ? getThaiHoliday(selectedDateObj) : null;
-  const selectedLunar = profile.showLunar ? getLunarInfo(selectedDateObj) : null;
+  const selectedLunar = showWanPhra || showLunar ? getLunarInfo(selectedDateObj) : null;
+  const selectedSubline = [
+    showLunar ? selectedLunar?.label : null,
+    showWanPhra && selectedLunar?.isWanPhra ? 'วันพระ' : null,
+    selectedHoliday
+  ]
+    .filter(Boolean)
+    .join(' • ');
+
   const dayPanelItems = getItemsForDate(filteredItems, selectedDate);
-  const countdowns = items.filter((i) => i.type === "countdown" && !i.completed);
+  const countdowns = items.filter((i) => i.type === 'countdown' && !i.completed);
 
   const categoryFilterOptions = [
     { value: 'all', label: 'ทุกหมวดหมู่' },
@@ -161,7 +180,7 @@ export function CalendarSection({
           {cells.map(({ date, inMonth }) => {
             const key = formatDateKey(date);
             const holiday = profile.showHolidays ? getThaiHoliday(date) : null;
-            const lunar = profile.showLunar ? getLunarInfo(date) : { isWanPhra: false, label: '' };
+            const lunar = showWanPhra || showLunar ? getLunarInfo(date) : { isWanPhra: false, label: '' };
             const dayItems = getItemsForDate(filteredItems, key);
             const isSelected = key === selectedDate;
             const isToday = key === todayKey;
@@ -194,7 +213,7 @@ export function CalendarSection({
                   >
                     {date.getDate()}
                   </span>
-                  {lunar.isWanPhra && (
+                  {showWanPhra && lunar.isWanPhra && (
                     <img
                       src="./assets/wanphra.svg"
                       alt="วันพระ"
@@ -258,7 +277,7 @@ export function CalendarSection({
           const key = formatDateKey(d);
           const dayItems = getItemsForDate(filteredItems, key);
           const holiday = profile.showHolidays ? getThaiHoliday(d) : null;
-          const lunar = profile.showLunar ? getLunarInfo(d) : { isWanPhra: false, label: '' };
+          const lunar = showWanPhra || showLunar ? getLunarInfo(d) : { isWanPhra: false, label: '' };
           const isToday = key === todayKey;
           const isSelected = key === selectedDate;
 
@@ -287,7 +306,7 @@ export function CalendarSection({
                   >
                     {DAY_NAMES_SHORT[d.getDay()]}
                   </span>
-                  {lunar.isWanPhra && (
+                  {showWanPhra && lunar.isWanPhra && (
                     <img src="./assets/wanphra.svg" alt="วันพระ" className="w-3.5 h-3.5 object-contain" />
                   )}
                 </div>
@@ -360,20 +379,12 @@ export function CalendarSection({
             {THAI_MONTHS[selectedDateObj.getMonth()]}{' '}
             {formatYear(selectedDateObj.getFullYear(), profile.yearFormat)}
           </div>
-          {(selectedLunar || selectedHoliday) && (
+          {selectedSubline && (
             <div className="flex items-center gap-1.5 text-xs text-brand mt-0.5 flex-wrap">
-              {selectedLunar?.isWanPhra && (
+              {showWanPhra && selectedLunar?.isWanPhra && (
                 <img src="./assets/wanphra.svg" alt="วันพระ" className="w-4 h-4 object-contain" />
               )}
-              <span>
-                {[
-                  selectedLunar?.label,
-                  selectedLunar?.isWanPhra ? 'วันพระ' : null,
-                  selectedHoliday
-                ]
-                  .filter(Boolean)
-                  .join(' • ')}
-              </span>
+              <span>{selectedSubline}</span>
             </div>
           )}
         </div>
@@ -550,6 +561,7 @@ export function CalendarSection({
                 {list.map((item) => {
                   const cat = getCategory(item.categoryId);
                   const meta = ITEM_TYPE_META[item.type] || ITEM_TYPE_META.event;
+                  const pBadge = item.type !== 'note' ? getPriorityBadge(item.priority) : null;
                   return (
                     <div
                       key={item.id}
@@ -585,10 +597,12 @@ export function CalendarSection({
                           </div>
                         </div>
                       </div>
-                      {item.priority === 'high' && (
-                        <GlassBadge className="w-14 bg-brand text-white shrink-0" dotColor="#ffffff">
-                          ด่วน
-                        </GlassBadge>
+                      {pBadge && (
+                        <span
+                          className={`text-[10px] px-2 py-0.5 rounded-full font-semibold shrink-0 ${pBadge.cls}`}
+                        >
+                          {pBadge.label}
+                        </span>
                       )}
                     </div>
                   );
@@ -656,20 +670,12 @@ export function CalendarSection({
                 {selectedDateObj.getDate()} {THAI_MONTHS[selectedDateObj.getMonth()]}{' '}
                 {formatYear(selectedDateObj.getFullYear(), profile.yearFormat)}
               </h3>
-              {(selectedLunar || selectedHoliday) && (
+              {selectedSubline && (
                 <div className="flex items-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-400 mt-0.5 flex-wrap">
-                  {selectedLunar?.isWanPhra && (
+                  {showWanPhra && selectedLunar?.isWanPhra && (
                     <img src="./assets/wanphra.svg" alt="วันพระ" className="w-4 h-4 object-contain" />
                   )}
-                  <span>
-                    {[
-                      selectedLunar?.label,
-                      selectedLunar?.isWanPhra ? 'วันพระ' : null,
-                      selectedHoliday
-                    ]
-                      .filter(Boolean)
-                      .join(' • ')}
-                  </span>
+                  <span>{selectedSubline}</span>
                 </div>
               )}
             </div>
@@ -700,6 +706,14 @@ export function CalendarSection({
                   const diff = Math.round(
                     (parseDateKey(cd.startDate).getTime() - todayZero.getTime()) / 86400000
                   );
+                  const [cy, cm, cdDay] = (cd.startDate || '').split('-').map(Number);
+                  const [chh, cmm] =
+                    !cd.allDay && cd.startTime ? cd.startTime.split(':').map(Number) : [0, 0];
+                  const targetMs =
+                    cy && cm && cdDay
+                      ? new Date(cy, cm - 1, cdDay, chh || 0, cmm || 0, 0, 0).getTime()
+                      : 0;
+                  const isPast = targetMs > 0 && Date.now() >= targetMs;
                   const badge =
                     diff > 0
                       ? `อีก ${diff} วัน`
@@ -720,17 +734,21 @@ export function CalendarSection({
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0 ml-2">
                         <span className="text-xs font-semibold text-brand">{badge}</span>
-                        <button
-                          type="button"
-                          title="ซ่อนรายการนับถอยหลัง"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onToggleTask(cd);
-                          }}
-                          className="text-neutral-400 hover:text-brand flex items-center transition"
-                        >
-                          <span className="material-symbols-outlined text-[15px]">visibility_off</span>
-                        </button>
+                        {isPast && (
+                          <button
+                            type="button"
+                            title="ซ่อนรายการนับถอยหลัง"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onToggleTask(cd);
+                            }}
+                            className="text-neutral-400 hover:text-brand flex items-center transition"
+                          >
+                            <span className="material-symbols-outlined text-[15px]">
+                              visibility_off
+                            </span>
+                          </button>
+                        )}
                       </div>
                     </div>
                   );
@@ -751,6 +769,7 @@ export function CalendarSection({
                   const cat = getCategory(item.categoryId);
                   const meta = ITEM_TYPE_META[item.type] || ITEM_TYPE_META.event;
                   const safeHref = sanitizeUrl(item.link);
+                  const pBadge = item.type !== 'note' ? getPriorityBadge(item.priority) : null;
                   return (
                     <div
                       key={item.id}
@@ -784,13 +803,12 @@ export function CalendarSection({
                           >
                             {item.title}
                           </p>
-                          {item.priority === 'high' && (
-                            <GlassBadge
-                              className="w-14 bg-brand text-white shrink-0"
-                              dotColor="#ffffff"
+                          {pBadge && (
+                            <span
+                              className={`text-[10px] px-1.5 py-0.5 rounded-full font-semibold shrink-0 ${pBadge.cls}`}
                             >
-                              ด่วน
-                            </GlassBadge>
+                              {pBadge.label}
+                            </span>
                           )}
                         </div>
                         <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
