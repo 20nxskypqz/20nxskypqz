@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   onAuthStateChanged,
   signInWithPopup,
@@ -11,6 +11,92 @@ import { SEASONS, type EpisodeSummary, type EpisodeType } from './data/seasons';
 
 const STORAGE_WATCHED = 'beika_watched_v1';
 const STORAGE_THEME = 'beika_theme_v1';
+
+interface DropdownOption {
+  value: string;
+  label: string;
+}
+
+interface LiquidDropdownProps {
+  value: string;
+  options: DropdownOption[];
+  onChange: (value: string) => void;
+  darkMode: boolean;
+}
+
+function LiquidDropdown({ value, options, onChange, darkMode }: LiquidDropdownProps) {
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleOutsideClick = (event: globalThis.MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => document.removeEventListener('mousedown', handleOutsideClick);
+  }, []);
+
+  const selectedLabel = options.find((opt) => opt.value === value)?.label ?? '';
+
+  return (
+    <div ref={containerRef} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((prev) => !prev)}
+        className={`h-10 px-3.5 rounded-xl text-sm font-medium flex items-center justify-between gap-2 min-w-[140px] transition cursor-pointer ${
+          darkMode
+            ? 'liquid-glass-dark text-white hover:bg-white/10'
+            : 'liquid-glass-light text-gray-800 hover:bg-white/90'
+        }`}
+      >
+        <span className="truncate">{selectedLabel}</span>
+        <span
+          className={`material-symbols-outlined text-lg opacity-70 transition-transform duration-200 ${
+            open ? 'rotate-180' : ''
+          }`}
+        >
+          expand_more
+        </span>
+      </button>
+
+      {open && (
+        <div
+          className={`glass-pop-in absolute right-0 mt-2 min-w-[180px] rounded-2xl p-1.5 z-50 ${
+            darkMode ? 'liquid-glass-menu-dark' : 'liquid-glass-menu-light'
+          }`}
+        >
+          {options.map((option) => {
+            const isActive = option.value === value;
+            return (
+              <button
+                key={option.value}
+                type="button"
+                onClick={() => {
+                  onChange(option.value);
+                  setOpen(false);
+                }}
+                className={`w-full px-3 py-2 rounded-xl text-sm flex items-center justify-between gap-2 transition cursor-pointer ${
+                  isActive
+                    ? 'bg-[#003DA5] text-white font-semibold shadow-sm'
+                    : darkMode
+                      ? 'text-slate-200 hover:bg-white/10'
+                      : 'text-gray-700 hover:bg-[#003DA5]/10'
+                }`}
+              >
+                <span className="truncate">{option.label}</span>
+                {isActive && (
+                  <span className="material-symbols-outlined text-base">check</span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
@@ -134,31 +220,42 @@ export default function App() {
 
   const glassSurface = darkMode ? 'liquid-glass-dark' : 'liquid-glass-light';
 
+  const seasonOptions: DropdownOption[] = SEASONS.map((s) => ({
+    value: String(s.season),
+    label: `Season ${s.season} (${s.year})`,
+  }));
+
+  const typeOptions: DropdownOption[] = [
+    { value: 'ALL', label: 'ทุกประเภท' },
+    { value: 'Manga-Adapted', label: 'Manga-Adapted' },
+    { value: 'TV Original', label: 'TV Original' },
+  ];
+
+  const statusOptions: DropdownOption[] = [
+    { value: 'ALL', label: 'สถานะทั้งหมด' },
+    { value: 'UNWATCHED', label: 'ยังไม่ได้ดู' },
+    { value: 'WATCHED', label: 'ดูแล้ว' },
+  ];
+
   return (
     <div
       className={`min-h-screen flex flex-col antialiased transition-colors duration-300 ${
         darkMode ? 'dotted-bg-dark text-slate-100' : 'dotted-bg-light text-gray-800'
       }`}
     >
-      <header className="bg-[#002D72]/95 text-white shadow-xl sticky top-0 z-50 border-b-4 border-[#E60012] backdrop-blur-md">
+      <header className="bg-[#003DA5]/95 text-white shadow-xl sticky top-0 z-50 border-b-4 border-[#E60012] backdrop-blur-md">
         <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
           <div className="flex items-center space-x-3">
-            <div className="bg-white p-1.5 rounded-full shadow-lg border-2 border-blue-200">
-              <div className="bowtie-icon w-7 h-7" />
+            <div className="bg-white p-1.5 rounded-full shadow-lg border-2 border-blue-200 flex items-center justify-center w-10 h-10 overflow-hidden">
+              <img
+                src="./logo.svg"
+                alt="Beika Logo"
+                className="w-7 h-7 object-contain"
+              />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-lg md:text-xl font-extrabold tracking-wider leading-none">
-                  BEIKA
-                </h1>
-                <span className="text-[10px] bg-[#E60012] px-2 py-0.5 rounded-full font-bold tracking-widest">
-                  CONAN
-                </span>
-              </div>
-              <span className="text-[10px] text-blue-200 tracking-[0.2em] font-light block mt-0.5">
-                DETECTIVE CONAN ARCHIVE
-              </span>
-            </div>
+            <h1 className="text-xl md:text-2xl font-extrabold tracking-wider leading-none">
+              BEIKA
+            </h1>
           </div>
 
           <div className="flex items-center gap-2">
@@ -168,7 +265,7 @@ export default function App() {
               title="สลับโหมดสี"
               className="w-9 h-9 rounded-xl liquid-glass-dark-pill flex items-center justify-center text-white hover:bg-white/20 transition cursor-pointer"
             >
-              <span className="material-symbols-rounded text-lg">
+              <span className="material-symbols-outlined text-lg">
                 {darkMode ? 'light_mode' : 'dark_mode'}
               </span>
             </button>
@@ -188,12 +285,12 @@ export default function App() {
                     className="w-5 h-5 rounded-full object-cover border border-white/40"
                   />
                 ) : (
-                  <span className="material-symbols-rounded text-base">account_circle</span>
+                  <span className="material-symbols-outlined text-base">account_circle</span>
                 )}
                 <span className="hidden sm:inline max-w-[110px] truncate">
                   {user.displayName ?? 'บัญชีผู้ใช้'}
                 </span>
-                <span className="material-symbols-rounded text-sm opacity-75">logout</span>
+                <span className="material-symbols-outlined text-sm opacity-75">logout</span>
               </button>
             ) : (
               <button
@@ -201,7 +298,7 @@ export default function App() {
                 onClick={handleLogin}
                 className="h-9 px-3.5 rounded-xl bg-[#E60012] hover:bg-red-700 text-white text-xs md:text-sm font-semibold flex items-center gap-1.5 shadow-md border border-red-400/50 transition cursor-pointer"
               >
-                <span className="material-symbols-rounded text-base">login</span>
+                <span className="material-symbols-outlined text-base">login</span>
                 <span>เข้าสู่ระบบ</span>
               </button>
             )}
@@ -213,7 +310,7 @@ export default function App() {
         <div className="absolute inset-0 bg-gradient-to-b from-black/30 to-black/60" />
         <div className="max-w-4xl mx-auto px-4 relative z-10 text-center w-full">
           <span className="inline-block px-4 py-1.5 bg-[#E60012] text-white text-[10px] font-black rounded-full mb-5 shadow-xl tracking-widest border border-red-400">
-            UNOFFICIAL ARCHIVE
+            DETECTIVE CONAN
           </span>
 
           <h1 className="text-5xl md:text-7xl font-bold mb-3 drop-shadow-[0_4px_4px_rgba(0,0,0,0.5)] tracking-tight">
@@ -231,7 +328,7 @@ export default function App() {
           </p>
 
           <div className="max-w-md mx-auto mt-8 rounded-2xl liquid-glass-dark-pill px-5 py-3.5 text-left">
-            <div className="flex items-center justify-between text-xs mb-1.5">
+            <div className="flex items-center justify-between text-xs mb-2">
               <span className="text-blue-100 font-medium">ความคืบหน้าการดู</span>
               <span className="font-bold text-yellow-300">
                 {watchedInSeason} / {totalCount} ตอน ({progressPercent}%)
@@ -239,13 +336,10 @@ export default function App() {
             </div>
             <div className="h-2 rounded-full bg-black/40 overflow-hidden p-[1px]">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-[#3b82f6] via-white to-[#E60012] transition-all duration-500"
+                className="h-full rounded-full bg-gradient-to-r from-[#003DA5] via-white to-[#E60012] transition-all duration-500"
                 style={{ width: `${progressPercent}%` }}
               />
             </div>
-            <p className="text-[10px] text-gray-300/80 mt-1.5 text-right">
-              {user ? 'ซิงก์ข้อมูลกับ Firebase แล้ว' : 'บันทึกในเครื่อง (เข้าสู่ระบบเพื่อซิงก์ข้ามเครื่อง)'}
-            </p>
           </div>
         </div>
       </section>
@@ -255,8 +349,8 @@ export default function App() {
           <h2
             className={`text-2xl font-bold border-l-4 pl-4 ${
               darkMode
-                ? 'text-white border-blue-400'
-                : 'text-gray-800 border-[#002D72]'
+                ? 'text-white border-[#003DA5]'
+                : 'text-gray-800 border-[#003DA5]'
             }`}
           >
             Episodes List
@@ -266,9 +360,9 @@ export default function App() {
           </span>
         </div>
 
-        <div className={`rounded-2xl p-3.5 mb-8 flex flex-col md:flex-row gap-3 ${glassSurface}`}>
+        <div className={`rounded-2xl p-3.5 mb-8 flex flex-col md:flex-row gap-3 relative z-30 ${glassSurface}`}>
           <div className="relative flex-1">
-            <span className="material-symbols-rounded absolute left-3 top-1/2 -translate-y-1/2 text-lg opacity-50">
+            <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-lg opacity-50">
               search
             </span>
             <input
@@ -278,64 +372,37 @@ export default function App() {
               placeholder="ค้นหาเลขตอน หรือชื่อตอน (ไทย / อังกฤษ)..."
               className={`w-full h-10 pl-10 pr-4 rounded-xl border text-sm outline-none transition ${
                 darkMode
-                  ? 'bg-slate-900/60 border-white/10 text-white focus:border-blue-400'
-                  : 'bg-white/75 border-white text-gray-800 focus:border-[#002D72]'
+                  ? 'bg-slate-900/60 border-white/10 text-white focus:border-[#003DA5]'
+                  : 'bg-white/75 border-white text-gray-800 focus:border-[#003DA5]'
               }`}
             />
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <select
-              value={selectedSeason}
-              onChange={(e) => setSelectedSeason(Number(e.target.value))}
-              className={`h-10 px-3 rounded-xl border text-sm outline-none cursor-pointer ${
-                darkMode
-                  ? 'bg-slate-900/60 border-white/10 text-white'
-                  : 'bg-white/75 border-white text-gray-800'
-              }`}
-            >
-              {SEASONS.map((s) => (
-                <option key={s.season} value={s.season}>
-                  Season {s.season} ({s.year})
-                </option>
-              ))}
-            </select>
-
-            <select
+            <LiquidDropdown
+              value={String(selectedSeason)}
+              options={seasonOptions}
+              onChange={(val) => setSelectedSeason(Number(val))}
+              darkMode={darkMode}
+            />
+            <LiquidDropdown
               value={typeFilter}
-              onChange={(e) => setTypeFilter(e.target.value as 'ALL' | EpisodeType)}
-              className={`h-10 px-3 rounded-xl border text-sm outline-none cursor-pointer ${
-                darkMode
-                  ? 'bg-slate-900/60 border-white/10 text-white'
-                  : 'bg-white/75 border-white text-gray-800'
-              }`}
-            >
-              <option value="ALL">ทุกประเภท</option>
-              <option value="Manga-Adapted">Manga-Adapted</option>
-              <option value="TV Original">TV Original</option>
-            </select>
-
-            <select
+              options={typeOptions}
+              onChange={(val) => setTypeFilter(val as 'ALL' | EpisodeType)}
+              darkMode={darkMode}
+            />
+            <LiquidDropdown
               value={statusFilter}
-              onChange={(e) =>
-                setStatusFilter(e.target.value as 'ALL' | 'WATCHED' | 'UNWATCHED')
-              }
-              className={`h-10 px-3 rounded-xl border text-sm outline-none cursor-pointer ${
-                darkMode
-                  ? 'bg-slate-900/60 border-white/10 text-white'
-                  : 'bg-white/75 border-white text-gray-800'
-              }`}
-            >
-              <option value="ALL">สถานะทั้งหมด</option>
-              <option value="UNWATCHED">ยังไม่ได้ดู</option>
-              <option value="WATCHED">ดูแล้ว</option>
-            </select>
+              options={statusOptions}
+              onChange={(val) => setStatusFilter(val as 'ALL' | 'WATCHED' | 'UNWATCHED')}
+              darkMode={darkMode}
+            />
           </div>
         </div>
 
         {filteredEpisodes.length === 0 ? (
           <div className={`rounded-2xl p-12 text-center ${glassSurface}`}>
-            <span className="material-symbols-rounded text-4xl opacity-40">search_off</span>
+            <span className="material-symbols-outlined text-4xl opacity-40">search_off</span>
             <p className="mt-2 opacity-70">ไม่พบตอนที่ตรงกับเงื่อนไขการค้นหา</p>
           </div>
         ) : (
@@ -345,9 +412,7 @@ export default function App() {
               const badgeColor =
                 ep.ep === 1
                   ? 'bg-[#E60012]'
-                  : ep.ep === 2
-                    ? 'bg-[#002D72]'
-                    : 'bg-black/25 backdrop-blur-md border border-white/20';
+                  : 'bg-[#003DA5]';
 
               return (
                 <article
@@ -359,7 +424,7 @@ export default function App() {
                     className="h-40 flex items-center justify-center text-white relative overflow-hidden"
                     style={{ background: ep.gradient }}
                   >
-                    <span className="material-symbols-rounded text-8xl opacity-20 absolute right-2 bottom-[-10px] art-icon select-none">
+                    <span className="material-symbols-outlined text-8xl opacity-20 absolute right-2 bottom-[-10px] art-icon select-none">
                       {ep.icon}
                     </span>
 
@@ -376,7 +441,7 @@ export default function App() {
                           : 'bg-black/25 border-white/25 text-white/80 hover:bg-black/45'
                       }`}
                     >
-                      <span className="material-symbols-rounded text-base">
+                      <span className="material-symbols-outlined text-base">
                         {isWatched ? 'check' : 'visibility'}
                       </span>
                     </button>
@@ -415,7 +480,7 @@ export default function App() {
                             TV Original
                           </span>
                         ) : (
-                          <span className="bg-blue-50/90 text-blue-800 px-2.5 py-1 rounded border border-blue-200">
+                          <span className="bg-[#003DA5]/10 text-[#003DA5] dark:bg-[#003DA5]/30 dark:text-blue-200 px-2.5 py-1 rounded border border-[#003DA5]/25">
                             Manga-Adapted
                           </span>
                         )}
@@ -447,7 +512,7 @@ export default function App() {
                 onClick={() => setActiveEpisode(null)}
                 className="absolute top-4 right-4 w-8 h-8 rounded-full bg-black/30 hover:bg-black/50 flex items-center justify-center cursor-pointer"
               >
-                <span className="material-symbols-rounded text-lg">close</span>
+                <span className="material-symbols-outlined text-lg">close</span>
               </button>
               <span className="text-xs font-bold px-2.5 py-0.5 rounded bg-black/35">
                 Season {activeEpisode.season} · EP.{activeEpisode.ep}
@@ -459,7 +524,7 @@ export default function App() {
             <div className="p-6 space-y-4">
               <div className="flex items-center justify-between text-sm">
                 <span className="opacity-70">วันออกอากาศ : {activeEpisode.airDate}</span>
-                <span className="font-bold text-[#002D72] dark:text-blue-400">
+                <span className="font-bold text-[#003DA5] dark:text-blue-400">
                   {activeEpisode.type}
                 </span>
               </div>
@@ -475,10 +540,10 @@ export default function App() {
                   className={`h-10 px-4 rounded-xl text-sm font-semibold flex items-center gap-1.5 transition cursor-pointer ${
                     watchedIds.includes(activeEpisode.id)
                       ? 'bg-emerald-600 text-white'
-                      : 'bg-[#002D72] text-white hover:bg-blue-900'
+                      : 'bg-[#003DA5] text-white hover:bg-blue-800'
                   }`}
                 >
-                  <span className="material-symbols-rounded text-lg">
+                  <span className="material-symbols-outlined text-lg">
                     {watchedIds.includes(activeEpisode.id) ? 'check_circle' : 'visibility'}
                   </span>
                   <span>
@@ -494,8 +559,12 @@ export default function App() {
       <footer className="brick-pattern text-white py-16 mt-auto border-t-8 border-white shadow-2xl relative">
         <div className="absolute inset-0 bg-black/40" />
         <div className="max-w-4xl mx-auto px-4 text-center relative z-10">
-          <div className="bg-white p-3 rounded-full w-14 h-14 flex items-center justify-center mx-auto mb-8 shadow-xl transform hover:scale-110 transition-transform cursor-pointer border-2 border-gray-100">
-            <div className="bowtie-icon w-9 h-9" />
+          <div className="bg-white p-3 rounded-full w-14 h-14 flex items-center justify-center mx-auto mb-8 shadow-xl transform hover:scale-110 transition-transform cursor-pointer border-2 border-gray-100 overflow-hidden">
+            <img
+              src="./logo.svg"
+              alt="Beika Logo"
+              className="w-9 h-9 object-contain"
+            />
           </div>
 
           <div className="space-y-6 mb-10 max-w-2xl mx-auto">
