@@ -1,3 +1,6 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
 body, h1, h2, h3, h4, h5, h6, p, span, div, a, li, ul, input, select, button {
   font-family: 'Niramit', sans-serif;
 }
