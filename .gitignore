@@ -1,0 +1,10 @@
+node_modules/
+dist/
+_site/
+.wrangler/
+.env
+.env.local
+.env.*.local
+*.local
+*.log
+.DS_Store
