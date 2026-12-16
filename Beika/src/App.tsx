@@ -36,35 +36,26 @@ function FilterDropdown({ value, options, onChange }: FilterDropdownProps) {
 
   return (
     <GlassDropdownMenu>
-      <GlassDropdownMenuTrigger asChild>
-        <GlassButton
-          type="button"
-          className="h-10 px-3.5 rounded-xl text-sm font-medium flex items-center justify-between gap-2 min-w-[140px] cursor-pointer"
-        >
-          <span className="truncate">{selectedLabel}</span>
-          <span className="material-symbols-outlined text-lg opacity-75">
-            expand_more
-          </span>
-        </GlassButton>
+      <GlassDropdownMenuTrigger className="h-10 px-4 text-sm">
+        {selectedLabel}
+        <span className="material-symbols-outlined text-lg opacity-60">
+          expand_more
+        </span>
       </GlassDropdownMenuTrigger>
-      <GlassDropdownMenuContent align="end" className="min-w-[180px] z-50">
-        {options.map((option) => {
-          const isActive = option.value === value;
-          return (
-            <GlassDropdownMenuItem
-              key={option.value}
-              onSelect={() => onChange(option.value)}
-              className={`px-3 py-2 rounded-xl text-sm flex items-center justify-between gap-2 cursor-pointer ${
-                isActive ? 'bg-[#003DA5] text-white font-semibold' : ''
-              }`}
-            >
-              <span className="truncate">{option.label}</span>
-              {isActive && (
-                <span className="material-symbols-outlined text-base">check</span>
-              )}
-            </GlassDropdownMenuItem>
-          );
-        })}
+      <GlassDropdownMenuContent>
+        {options.map((option) => (
+          <GlassDropdownMenuItem
+            key={option.value}
+            onSelect={() => onChange(option.value)}
+          >
+            {option.label}
+            {option.value === value && (
+              <span className="material-symbols-outlined text-base ml-auto">
+                check
+              </span>
+            )}
+          </GlassDropdownMenuItem>
+        ))}
       </GlassDropdownMenuContent>
     </GlassDropdownMenu>
   );
@@ -264,13 +255,11 @@ export default function App() {
             onClick={() => setCurrentView('home')}
             className="flex items-center space-x-3 cursor-pointer"
           >
-            <div className="bg-white p-1.5 rounded-xl shadow-lg border-2 border-blue-200 flex items-center justify-center w-10 h-10 overflow-hidden">
-              <img
-                src="./logo.svg"
-                alt="Beika Logo"
-                className="w-7 h-7 object-contain"
-              />
-            </div>
+            <img
+              src="./logo.svg"
+              alt="Beika Logo"
+              className="w-10 h-10 object-contain drop-shadow-md"
+            />
             <h1 className="text-xl md:text-2xl font-extrabold tracking-wider leading-none">
               BEIKA
             </h1>
@@ -689,20 +678,18 @@ export default function App() {
       <footer className="brick-pattern text-white py-16 mt-auto border-t-8 border-white shadow-2xl relative">
         <div className="absolute inset-0 bg-black/40" />
         <div className="max-w-4xl mx-auto px-4 text-center relative z-10">
-          <div className="bg-white p-2.5 rounded-2xl w-14 h-14 flex items-center justify-center mx-auto mb-8 shadow-xl transform hover:scale-110 transition-transform cursor-pointer border-2 border-gray-100 overflow-hidden">
-            <img
-              src="./logo.svg"
-              alt="Beika Logo"
-              className="w-9 h-9 object-contain"
-            />
-          </div>
+          <img
+            src="./logo.svg"
+            alt="Beika Logo"
+            className="w-14 h-14 mx-auto mb-8 object-contain drop-shadow-xl transform hover:scale-110 transition-transform cursor-pointer"
+          />
 
-          <div className="space-y-6 mb-10 max-w-2xl mx-auto">
+          <div className="space-y-8 mb-10 max-w-2xl mx-auto flex flex-col items-center">
             <p className="conan-quote text-lg md:text-xl font-medium leading-relaxed tracking-wide text-gray-100 drop-shadow-md">
               ผมชื่อเอโดงาวะ โคนัน ตัวจริงก็คือคุโด้ ชินอิจิ ที่โดนยาพิษจนกลายเป็นเด็ก
               <br className="hidden md:block" /> ถึงจะตัวเล็กแต่สมองยังคงเป็นของยอดนักสืบคนเดิม
             </p>
-            <p className="conan-quote text-lg md:text-xl font-medium leading-relaxed tracking-wide text-gray-100 mt-4 drop-shadow-md">
+            <p className="conan-quote text-lg md:text-xl font-medium leading-relaxed tracking-wide text-gray-100 drop-shadow-md">
               กาลเวลายิ่งผ่านไป คดีปริศนาที่ท้าทายก็ยิ่งเพิ่มขึ้นทุกที
             </p>
           </div>
