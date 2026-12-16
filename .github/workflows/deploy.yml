@@ -1,0 +1,50 @@
+name: Build and Deploy to Cloudflare Pages
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      deployments: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Build Vela
+        working-directory: ./Vela
+        run: |
+          npm install
+          npm run build
+
+      - name: Build Beika
+        working-directory: ./Beika
+        run: |
+          npm install
+          npm run build
+
+      - name: Assemble site
+        run: |
+          rm -rf _site
+          mkdir -p _site/App/Vela _site/App/Beika
+          cp -r index.html assets _site/ 2>/dev/null || true
+          cp -r Vela/dist/* _site/App/Vela/
+          cp -r Beika/dist/* _site/App/Beika/
+
+      - name: Deploy to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy _site --project-name=20nxskypqz --branch=main
