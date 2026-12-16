@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   onAuthStateChanged,
   signInWithPopup,
@@ -6,6 +6,13 @@ import {
   type User,
 } from 'firebase/auth';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { GlassButton, GlassCard } from '@/components/liquid-glass';
+import {
+  GlassDropdownMenu,
+  GlassDropdownMenuContent,
+  GlassDropdownMenuItem,
+  GlassDropdownMenuTrigger,
+} from '@/components/liquid-glass/glass-dropdown-menu';
 import { auth, db, googleProvider } from './firebase';
 import { SEASONS, type EpisodeSummary, type EpisodeType } from './data/seasons';
 
@@ -17,84 +24,48 @@ interface DropdownOption {
   label: string;
 }
 
-interface LiquidDropdownProps {
+interface FilterDropdownProps {
   value: string;
   options: DropdownOption[];
   onChange: (value: string) => void;
-  darkMode: boolean;
 }
 
-function LiquidDropdown({ value, options, onChange, darkMode }: LiquidDropdownProps) {
-  const [open, setOpen] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const handleOutsideClick = (event: globalThis.MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
-        setOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleOutsideClick);
-    return () => document.removeEventListener('mousedown', handleOutsideClick);
-  }, []);
-
+function FilterDropdown({ value, options, onChange }: FilterDropdownProps) {
   const selectedLabel = options.find((opt) => opt.value === value)?.label ?? '';
 
   return (
-    <div ref={containerRef} className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen((prev) => !prev)}
-        className={`h-10 px-3.5 rounded-xl text-sm font-medium flex items-center justify-between gap-2 min-w-[140px] transition cursor-pointer ${
-          darkMode
-            ? 'liquid-glass-dark text-white hover:bg-white/10'
-            : 'liquid-glass-light text-gray-800 hover:bg-white/90'
-        }`}
-      >
-        <span className="truncate">{selectedLabel}</span>
-        <span
-          className={`material-symbols-outlined text-lg opacity-70 transition-transform duration-200 ${
-            open ? 'rotate-180' : ''
-          }`}
+    <GlassDropdownMenu>
+      <GlassDropdownMenuTrigger asChild>
+        <GlassButton
+          type="button"
+          className="h-10 px-3.5 rounded-xl text-sm font-medium flex items-center justify-between gap-2 min-w-[140px] cursor-pointer"
         >
-          expand_more
-        </span>
-      </button>
-
-      {open && (
-        <div
-          className={`glass-pop-in absolute right-0 mt-2 min-w-[180px] rounded-2xl p-1.5 z-50 ${
-            darkMode ? 'liquid-glass-menu-dark' : 'liquid-glass-menu-light'
-          }`}
-        >
-          {options.map((option) => {
-            const isActive = option.value === value;
-            return (
-              <button
-                key={option.value}
-                type="button"
-                onClick={() => {
-                  onChange(option.value);
-                  setOpen(false);
-                }}
-                className={`w-full px-3 py-2 rounded-xl text-sm flex items-center justify-between gap-2 transition cursor-pointer ${
-                  isActive
-                    ? 'bg-[#003DA5] text-white font-semibold shadow-sm'
-                    : darkMode
-                      ? 'text-slate-200 hover:bg-white/10'
-                      : 'text-gray-700 hover:bg-[#003DA5]/10'
-                }`}
-              >
-                <span className="truncate">{option.label}</span>
-                {isActive && (
-                  <span className="material-symbols-outlined text-base">check</span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      )}
-    </div>
+          <span className="truncate">{selectedLabel}</span>
+          <span className="material-symbols-outlined text-lg opacity-75">
+            expand_more
+          </span>
+        </GlassButton>
+      </GlassDropdownMenuTrigger>
+      <GlassDropdownMenuContent align="end" className="min-w-[180px] p-1.5">
+        {options.map((option) => {
+          const isActive = option.value === value;
+          return (
+            <GlassDropdownMenuItem
+              key={option.value}
+              onClick={() => onChange(option.value)}
+              className={`px-3 py-2 rounded-xl text-sm flex items-center justify-between gap-2 cursor-pointer ${
+                isActive ? 'bg-[#003DA5] text-white font-semibold' : ''
+              }`}
+            >
+              <span className="truncate">{option.label}</span>
+              {isActive && (
+                <span className="material-symbols-outlined text-base">check</span>
+              )}
+            </GlassDropdownMenuItem>
+          );
+        })}
+      </GlassDropdownMenuContent>
+    </GlassDropdownMenu>
   );
 }
 
@@ -218,8 +189,6 @@ export default function App() {
   ).length;
   const progressPercent = totalCount > 0 ? Math.round((watchedInSeason / totalCount) * 100) : 0;
 
-  const glassSurface = darkMode ? 'liquid-glass-dark' : 'liquid-glass-light';
-
   const seasonOptions: DropdownOption[] = SEASONS.map((s) => ({
     value: String(s.season),
     label: `Season ${s.season} (${s.year})`,
@@ -243,7 +212,7 @@ export default function App() {
         darkMode ? 'dotted-bg-dark text-slate-100' : 'dotted-bg-light text-gray-800'
       }`}
     >
-      <header className="bg-[#003DA5]/95 text-white shadow-xl sticky top-0 z-50 border-b-4 border-[#E60012] backdrop-blur-md">
+      <header className="bg-[#003DA5]/90 text-white shadow-xl sticky top-0 z-50 border-b-4 border-[#E60012] backdrop-blur-md">
         <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
           <div className="flex items-center space-x-3">
             <div className="bg-white p-1.5 rounded-full shadow-lg border-2 border-blue-200 flex items-center justify-center w-10 h-10 overflow-hidden">
@@ -259,24 +228,24 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-2">
-            <button
+            <GlassButton
               type="button"
               onClick={() => setDarkMode((v) => !v)}
               title="สลับโหมดสี"
-              className="w-9 h-9 rounded-xl liquid-glass-dark-pill flex items-center justify-center text-white hover:bg-white/20 transition cursor-pointer"
+              className="w-9 h-9 p-0 rounded-xl flex items-center justify-center text-white cursor-pointer"
             >
               <span className="material-symbols-outlined text-lg">
                 {darkMode ? 'light_mode' : 'dark_mode'}
               </span>
-            </button>
+            </GlassButton>
 
             {authLoading ? (
               <div className="h-9 w-24 rounded-xl bg-white/15 animate-pulse" />
             ) : user ? (
-              <button
+              <GlassButton
                 type="button"
                 onClick={handleLogout}
-                className="h-9 px-3 rounded-xl liquid-glass-dark-pill flex items-center gap-2 text-xs md:text-sm font-medium text-white hover:bg-white/20 transition cursor-pointer"
+                className="h-9 px-3 rounded-xl flex items-center gap-2 text-xs md:text-sm font-medium text-white cursor-pointer"
               >
                 {user.photoURL ? (
                   <img
@@ -291,16 +260,16 @@ export default function App() {
                   {user.displayName ?? 'บัญชีผู้ใช้'}
                 </span>
                 <span className="material-symbols-outlined text-sm opacity-75">logout</span>
-              </button>
+              </GlassButton>
             ) : (
-              <button
+              <GlassButton
                 type="button"
                 onClick={handleLogin}
-                className="h-9 px-3.5 rounded-xl bg-[#E60012] hover:bg-red-700 text-white text-xs md:text-sm font-semibold flex items-center gap-1.5 shadow-md border border-red-400/50 transition cursor-pointer"
+                className="h-9 px-3.5 rounded-xl bg-[#E60012]/90 hover:bg-[#E60012] text-white text-xs md:text-sm font-semibold flex items-center gap-1.5 cursor-pointer"
               >
                 <span className="material-symbols-outlined text-base">login</span>
                 <span>เข้าสู่ระบบ</span>
-              </button>
+              </GlassButton>
             )}
           </div>
         </div>
@@ -327,7 +296,7 @@ export default function App() {
             {currentSeason.description}
           </p>
 
-          <div className="max-w-md mx-auto mt-8 rounded-2xl liquid-glass-dark-pill px-5 py-3.5 text-left">
+          <GlassCard className="max-w-md mx-auto mt-8 rounded-2xl px-5 py-3.5 text-left text-white">
             <div className="flex items-center justify-between text-xs mb-2">
               <span className="text-blue-100 font-medium">ความคืบหน้าการดู</span>
               <span className="font-bold text-yellow-300">
@@ -340,17 +309,15 @@ export default function App() {
                 style={{ width: `${progressPercent}%` }}
               />
             </div>
-          </div>
+          </GlassCard>
         </div>
       </section>
 
       <main className="max-w-6xl w-full mx-auto px-4 py-12 md:py-16 flex-grow">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
           <h2
-            className={`text-2xl font-bold border-l-4 pl-4 ${
-              darkMode
-                ? 'text-white border-[#003DA5]'
-                : 'text-gray-800 border-[#003DA5]'
+            className={`text-2xl font-bold border-l-4 pl-4 border-[#003DA5] ${
+              darkMode ? 'text-white' : 'text-gray-800'
             }`}
           >
             Episodes List
@@ -360,7 +327,7 @@ export default function App() {
           </span>
         </div>
 
-        <div className={`rounded-2xl p-3.5 mb-8 flex flex-col md:flex-row gap-3 relative z-30 ${glassSurface}`}>
+        <GlassCard className="rounded-2xl p-3.5 mb-8 flex flex-col md:flex-row gap-3 relative z-30">
           <div className="relative flex-1">
             <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-lg opacity-50">
               search
@@ -372,53 +339,47 @@ export default function App() {
               placeholder="ค้นหาเลขตอน หรือชื่อตอน (ไทย / อังกฤษ)..."
               className={`w-full h-10 pl-10 pr-4 rounded-xl border text-sm outline-none transition ${
                 darkMode
-                  ? 'bg-slate-900/60 border-white/10 text-white focus:border-[#003DA5]'
-                  : 'bg-white/75 border-white text-gray-800 focus:border-[#003DA5]'
+                  ? 'bg-slate-900/50 border-white/15 text-white focus:border-[#003DA5]'
+                  : 'bg-white/60 border-white/80 text-gray-800 focus:border-[#003DA5]'
               }`}
             />
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <LiquidDropdown
+            <FilterDropdown
               value={String(selectedSeason)}
               options={seasonOptions}
               onChange={(val) => setSelectedSeason(Number(val))}
-              darkMode={darkMode}
             />
-            <LiquidDropdown
+            <FilterDropdown
               value={typeFilter}
               options={typeOptions}
               onChange={(val) => setTypeFilter(val as 'ALL' | EpisodeType)}
-              darkMode={darkMode}
             />
-            <LiquidDropdown
+            <FilterDropdown
               value={statusFilter}
               options={statusOptions}
               onChange={(val) => setStatusFilter(val as 'ALL' | 'WATCHED' | 'UNWATCHED')}
-              darkMode={darkMode}
             />
           </div>
-        </div>
+        </GlassCard>
 
         {filteredEpisodes.length === 0 ? (
-          <div className={`rounded-2xl p-12 text-center ${glassSurface}`}>
+          <GlassCard className="rounded-2xl p-12 text-center">
             <span className="material-symbols-outlined text-4xl opacity-40">search_off</span>
             <p className="mt-2 opacity-70">ไม่พบตอนที่ตรงกับเงื่อนไขการค้นหา</p>
-          </div>
+          </GlassCard>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
             {filteredEpisodes.map((ep) => {
               const isWatched = watchedIds.includes(ep.id);
-              const badgeColor =
-                ep.ep === 1
-                  ? 'bg-[#E60012]'
-                  : 'bg-[#003DA5]';
+              const badgeColor = ep.ep === 1 ? 'bg-[#E60012]' : 'bg-[#003DA5]';
 
               return (
-                <article
+                <GlassCard
                   key={ep.id}
                   onClick={() => setActiveEpisode(ep)}
-                  className={`episode-card-classic rounded-2xl overflow-hidden cursor-pointer flex flex-col ${glassSurface}`}
+                  className="episode-card-classic rounded-2xl overflow-hidden cursor-pointer flex flex-col p-0"
                 >
                   <div
                     className="h-40 flex items-center justify-center text-white relative overflow-hidden"
@@ -428,23 +389,21 @@ export default function App() {
                       {ep.icon}
                     </span>
 
-                    <button
+                    <GlassButton
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
                         toggleWatched(ep.id);
                       }}
                       title={isWatched ? 'ทำเครื่องหมายว่ายังไม่ได้ดู' : 'ทำเครื่องหมายว่าดูแล้ว'}
-                      className={`absolute top-3 right-3 z-20 w-8 h-8 rounded-full flex items-center justify-center backdrop-blur-md border transition cursor-pointer ${
-                        isWatched
-                          ? 'bg-emerald-500 border-emerald-200 text-white shadow-md'
-                          : 'bg-black/25 border-white/25 text-white/80 hover:bg-black/45'
+                      className={`absolute top-3 right-3 z-20 w-8 h-8 p-0 rounded-full flex items-center justify-center cursor-pointer ${
+                        isWatched ? 'bg-emerald-500/90 text-white' : 'text-white/90'
                       }`}
                     >
                       <span className="material-symbols-outlined text-base">
                         {isWatched ? 'check' : 'visibility'}
                       </span>
-                    </button>
+                    </GlassButton>
 
                     <div className="z-10 text-center px-4">
                       <span
@@ -487,7 +446,7 @@ export default function App() {
                       </div>
                     </div>
                   </div>
-                </article>
+                </GlassCard>
               );
             })}
           </div>
@@ -499,21 +458,21 @@ export default function App() {
           onClick={() => setActiveEpisode(null)}
           className="fixed inset-0 z-50 bg-black/55 backdrop-blur-sm flex items-center justify-center p-4"
         >
-          <div
+          <GlassCard
             onClick={(e) => e.stopPropagation()}
-            className={`max-w-lg w-full rounded-2xl overflow-hidden ${glassSurface}`}
+            className="max-w-lg w-full rounded-2xl overflow-hidden p-0"
           >
             <div
               className="p-6 text-white relative"
               style={{ background: activeEpisode.gradient }}
             >
-              <button
+              <GlassButton
                 type="button"
                 onClick={() => setActiveEpisode(null)}
-                className="absolute top-4 right-4 w-8 h-8 rounded-full bg-black/30 hover:bg-black/50 flex items-center justify-center cursor-pointer"
+                className="absolute top-4 right-4 w-8 h-8 p-0 rounded-full flex items-center justify-center text-white cursor-pointer"
               >
                 <span className="material-symbols-outlined text-lg">close</span>
-              </button>
+              </GlassButton>
               <span className="text-xs font-bold px-2.5 py-0.5 rounded bg-black/35">
                 Season {activeEpisode.season} · EP.{activeEpisode.ep}
               </span>
@@ -534,13 +493,13 @@ export default function App() {
               </p>
 
               <div className="flex justify-end gap-2 pt-2">
-                <button
+                <GlassButton
                   type="button"
                   onClick={() => toggleWatched(activeEpisode.id)}
-                  className={`h-10 px-4 rounded-xl text-sm font-semibold flex items-center gap-1.5 transition cursor-pointer ${
+                  className={`h-10 px-4 rounded-xl text-sm font-semibold flex items-center gap-1.5 text-white cursor-pointer ${
                     watchedIds.includes(activeEpisode.id)
-                      ? 'bg-emerald-600 text-white'
-                      : 'bg-[#003DA5] text-white hover:bg-blue-800'
+                      ? 'bg-emerald-600/90'
+                      : 'bg-[#003DA5]/90'
                   }`}
                 >
                   <span className="material-symbols-outlined text-lg">
@@ -549,10 +508,10 @@ export default function App() {
                   <span>
                     {watchedIds.includes(activeEpisode.id) ? 'ดูตอนนี้แล้ว' : 'บันทึกว่าดูแล้ว'}
                   </span>
-                </button>
+                </GlassButton>
               </div>
             </div>
-          </div>
+          </GlassCard>
         </div>
       )}
 
