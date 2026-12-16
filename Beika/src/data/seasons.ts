@@ -1,41 +1,38 @@
-export type EpisodeType = 'Manga-Adapted' | 'TV Original';
+import { SEASON_1 } from './season-1';
+import type { EpisodeRecord, SeasonInfo } from './types';
 
-export interface EpisodeSummary {
-  id: number;
-  season: number;
-  ep: number;
-  titleTh: string;
-  titleEn: string;
-  airDate: string;
-  type: EpisodeType;
-  gradient: string;
-  icon: string;
+export type {
+  CaseResolution,
+  CharacterGroup,
+  EpisodeCharacter,
+  EpisodeClue,
+  EpisodeDetail,
+  EpisodeRecord,
+  EpisodeSummary,
+  EpisodeType,
+  SeasonInfo,
+  StoryBeat,
+} from './types';
+
+export const SEASONS: SeasonInfo[] = [SEASON_1];
+
+export function getAllEpisodes(): EpisodeRecord[] {
+  return SEASONS.flatMap((season) => season.episodes);
 }
 
-export interface SeasonInfo {
-  season: number;
-  year: string;
-  description: string;
-  episodes: EpisodeSummary[];
+export function getEpisodeById(id: number): EpisodeRecord | undefined {
+  return getAllEpisodes().find((ep) => ep.id === id);
 }
 
-export const SEASONS: SeasonInfo[] = [
-  {
-    season: 1,
-    year: '1996',
-    description: 'จุดเริ่มต้นของยอดนักสืบจิ๋วโคนัน เมื่อคุโด้ ชินอิจิ ถูกองค์กรชุดดำกรอกยาพิษจนตัวหดเล็กลง',
-    episodes: [
-      {
-        id: 1,
-        season: 1,
-        ep: 1,
-        titleTh: 'คดีฆาตกรรมบนรถไฟเหาะ',
-        titleEn: 'Roller Coaster Murder Case',
-        airDate: 'January 8, 1996',
-        type: 'Manga-Adapted',
-        gradient: 'linear-gradient(135deg, #003DA5 0%, #000044 100%)',
-        icon: 'attractions',
-      },
-    ],
-  },
-];
+export function getAdjacentEpisodes(id: number): {
+  prev?: EpisodeRecord;
+  next?: EpisodeRecord;
+} {
+  const all = getAllEpisodes();
+  const index = all.findIndex((ep) => ep.id === id);
+  if (index === -1) return {};
+  return {
+    prev: index > 0 ? all[index - 1] : undefined,
+    next: index < all.length - 1 ? all[index + 1] : undefined,
+  };
+}

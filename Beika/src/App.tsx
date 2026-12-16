@@ -19,7 +19,21 @@ import {
   type GlassSearchLayer,
 } from '@/components/liquid-glass/glass-search';
 import { auth, db, googleProvider } from './firebase';
-import { SEASONS, type EpisodeSummary, type EpisodeType } from './data/seasons';
+import {
+  SEASONS,
+  getAdjacentEpisodes,
+  getEpisodeById,
+  type EpisodeRecord,
+  type EpisodeType,
+} from './data/seasons';
+import { EpisodeDetailView } from './components/EpisodeDetailView';
+
+function readEpisodeIdFromHash(): number | null {
+  const match = window.location.hash.match(/^#ep-(\d+)$/);
+  if (!match) return null;
+  const id = Number(match[1]);
+  return getEpisodeById(id) ? id : null;
+}
 
 const STORAGE_WATCHED = 'beika_watched_v1';
 const STORAGE_THEME = 'beika_theme_v1';
@@ -89,7 +103,49 @@ export default function App() {
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState<'ALL' | EpisodeType>('ALL');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'WATCHED' | 'UNWATCHED'>('ALL');
-  const [activeEpisode, setActiveEpisode] = useState<EpisodeSummary | null>(null);
+  const [activeEpisodeId, setActiveEpisodeId] = useState<number | null>(() =>
+    readEpisodeIdFromHash()
+  );
+
+  const activeEpisode = useMemo<EpisodeRecord | null>(
+    () => (activeEpisodeId !== null ? getEpisodeById(activeEpisodeId) ?? null : null),
+    [activeEpisodeId]
+  );
+
+  const adjacentEpisodes = useMemo(
+    () => (activeEpisode ? getAdjacentEpisodes(activeEpisode.id) : {}),
+    [activeEpisode]
+  );
+
+  const openEpisode = (ep: EpisodeRecord) => {
+    setCurrentView('home');
+    setSelectedSeason(ep.season);
+    setActiveEpisodeId(ep.id);
+    if (window.location.hash !== `#ep-${ep.id}`) {
+      window.history.pushState(null, '', `#ep-${ep.id}`);
+    }
+  };
+
+  const closeEpisode = () => {
+    setActiveEpisodeId(null);
+    if (window.location.hash) {
+      window.history.pushState(null, '', window.location.pathname + window.location.search);
+    }
+  };
+
+  useEffect(() => {
+    const handleHashChange = () => {
+      const id = readEpisodeIdFromHash();
+      setActiveEpisodeId(id);
+      if (id !== null) {
+        const ep = getEpisodeById(id);
+        if (ep) setSelectedSeason(ep.season);
+        setCurrentView('home');
+      }
+    };
+    window.addEventListener('hashchange', handleHashChange);
+    return () => window.removeEventListener('hashchange', handleHashChange);
+  }, []);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_THEME, darkMode ? 'dark' : 'light');
@@ -284,7 +340,10 @@ export default function App() {
         <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
           <button
             type="button"
-            onClick={() => setCurrentView('home')}
+            onClick={() => {
+              setCurrentView('home');
+              closeEpisode();
+            }}
             className="flex items-center space-x-3 cursor-pointer"
           >
             <img
@@ -466,6 +525,17 @@ export default function App() {
             </GlassCard>
           </div>
         </main>
+      ) : activeEpisode ? (
+        <EpisodeDetailView
+          episode={activeEpisode}
+          isWatched={watchedIds.includes(activeEpisode.id)}
+          darkMode={darkMode}
+          prevEpisode={adjacentEpisodes.prev}
+          nextEpisode={adjacentEpisodes.next}
+          onToggleWatched={() => toggleWatched(activeEpisode.id)}
+          onBack={closeEpisode}
+          onSelectEpisode={openEpisode}
+        />
       ) : (
         <>
           <section className="brick-pattern text-white py-14 md:py-20 shadow-2xl relative overflow-hidden flex flex-col items-center justify-center">
@@ -534,7 +604,7 @@ export default function App() {
                       const found = currentSeason.episodes.find(
                         (ep) => ep.id === Number(item.value)
                       );
-                      if (found) setActiveEpisode(found);
+                      if (found) openEpisode(found);
                     } else if (layer.value === 'seasons') {
                       setSelectedSeason(Number(item.value));
                     }
@@ -575,7 +645,7 @@ export default function App() {
                   return (
                     <GlassCard
                       key={ep.id}
-                      onClick={() => setActiveEpisode(ep)}
+                      onClick={() => openEpisode(ep)}
                       className="episode-card-classic rounded-2xl overflow-hidden cursor-pointer flex flex-col p-0"
                     >
                       <div
@@ -647,68 +717,6 @@ export default function App() {
             )}
           </main>
         </>
-      )}
-
-      {activeEpisode && (
-        <div
-          onClick={() => setActiveEpisode(null)}
-          className="fixed inset-0 z-50 bg-black/55 backdrop-blur-sm flex items-center justify-center p-4"
-        >
-          <GlassCard
-            onClick={(e) => e.stopPropagation()}
-            className="max-w-lg w-full rounded-2xl overflow-hidden p-0"
-          >
-            <div
-              className="p-6 text-white relative"
-              style={{ background: activeEpisode.gradient }}
-            >
-              <GlassButton
-                type="button"
-                onClick={() => setActiveEpisode(null)}
-                className="absolute top-4 right-4 w-8 h-8 p-0 rounded-full flex items-center justify-center text-white cursor-pointer"
-              >
-                <span className="material-symbols-outlined text-lg">close</span>
-              </GlassButton>
-              <span className="text-xs font-bold px-2.5 py-0.5 rounded bg-black/35">
-                Season {activeEpisode.season} · EP.{activeEpisode.ep}
-              </span>
-              <h3 className="text-2xl font-bold mt-2 drop-shadow">{activeEpisode.titleTh}</h3>
-              <p className="text-sm opacity-90 mt-1">{activeEpisode.titleEn}</p>
-            </div>
-
-            <div className="p-6 space-y-4">
-              <div className="flex items-center justify-between text-sm">
-                <span className="opacity-70">วันออกอากาศ : {activeEpisode.airDate}</span>
-                <span className="font-bold text-[#003DA5] dark:text-blue-400">
-                  {activeEpisode.type}
-                </span>
-              </div>
-
-              <p className="text-sm opacity-80 leading-relaxed">
-                ส่วนรายละเอียดคดี ตัวละคร และข้อมูลเต็มของตอนนี้พร้อมเชื่อมต่อเข้ากับหน้านี้ในขั้นตอนถัดไป
-              </p>
-
-              <div className="flex justify-end gap-2 pt-2">
-                <GlassButton
-                  type="button"
-                  onClick={() => toggleWatched(activeEpisode.id)}
-                  className={`h-10 px-4 rounded-xl text-sm font-semibold flex items-center gap-1.5 text-white cursor-pointer ${
-                    watchedIds.includes(activeEpisode.id)
-                      ? 'bg-emerald-600/90'
-                      : 'bg-[#003DA5]/90'
-                  }`}
-                >
-                  <span className="material-symbols-outlined text-lg">
-                    {watchedIds.includes(activeEpisode.id) ? 'check_circle' : 'visibility'}
-                  </span>
-                  <span>
-                    {watchedIds.includes(activeEpisode.id) ? 'ดูตอนนี้แล้ว' : 'บันทึกว่าดูแล้ว'}
-                  </span>
-                </GlassButton>
-              </div>
-            </div>
-          </GlassCard>
-        </div>
       )}
 
       <footer className="brick-pattern text-white py-16 mt-auto border-t-8 border-white shadow-2xl relative">

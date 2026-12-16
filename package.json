@@ -1,0 +1,9 @@
+{
+  "name": "beika-workspace",
+  "private": true,
+  "scripts": {
+    "dev": "npm --prefix Beika run dev",
+    "build": "npm --prefix Beika run build",
+    "lint": "./Beika/node_modules/.bin/tsc -p Beika/tsconfig.json --noEmit"
+  }
+}
