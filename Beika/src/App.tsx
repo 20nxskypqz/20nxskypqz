@@ -27,6 +27,7 @@ import {
   type EpisodeType,
 } from './data/seasons';
 import { EpisodeDetailView } from './components/EpisodeDetailView';
+import { APP_VERSION } from './lib/config';
 
 function readEpisodeIdFromHash(): number | null {
   const match = window.location.hash.match(/^#ep-(\d+)$/);
@@ -330,6 +331,24 @@ export default function App() {
     { value: 'WATCHED', label: 'ดูแล้ว' },
   ];
 
+  if (authLoading) {
+    return (
+      <div
+        className={`fixed inset-0 z-50 flex flex-col items-center justify-center p-6 text-center antialiased transition-colors duration-300 ${
+          darkMode ? 'dotted-bg-dark text-slate-100' : 'dotted-bg-light text-gray-800'
+        }`}
+      >
+        <img
+          src="./logo.svg"
+          alt="Beika"
+          className="w-24 h-24 sm:w-28 sm:h-28 mb-5 object-contain drop-shadow-xl"
+        />
+        <p className="text-xl sm:text-2xl font-bold tracking-tight">กำลังโหลด Beika...</p>
+        <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-1">{APP_VERSION}</p>
+      </div>
+    );
+  }
+
   return (
     <div
       className={`min-h-screen flex flex-col antialiased transition-colors duration-300 ${
@@ -411,13 +430,16 @@ export default function App() {
       {currentView === 'account' && user ? (
         <main className="max-w-2xl w-full mx-auto px-4 py-12 flex-grow">
           <div className="mb-6 flex items-center justify-between">
-            <h2
-              className={`text-2xl font-bold border-l-4 pl-4 border-[#003DA5] ${
-                darkMode ? 'text-white' : 'text-gray-800'
-              }`}
-            >
-              ตั้งค่าและบัญชีผู้ใช้
-            </h2>
+            <div>
+              <h2
+                className={`text-2xl font-bold border-l-4 pl-4 border-[#003DA5] ${
+                  darkMode ? 'text-white' : 'text-gray-800'
+                }`}
+              >
+                ตั้งค่าและบัญชีผู้ใช้
+              </h2>
+              <p className="text-xs opacity-60 pl-5 mt-1">{APP_VERSION}</p>
+            </div>
             <GlassButton
               type="button"
               onClick={() => setCurrentView('home')}
@@ -740,8 +762,11 @@ export default function App() {
 
           <div className="w-24 h-1 bg-[#E60012] mx-auto mb-8 rounded-full shadow-md" />
 
-          <p className="text-yellow-400 text-sm font-bold tracking-widest uppercase mb-4 drop-shadow-md">
+          <p className="text-yellow-400 text-sm font-bold tracking-widest uppercase mb-2 drop-shadow-md">
             BY : 20nxskypqz
+          </p>
+          <p className="text-gray-300 text-xs opacity-80 mb-3">
+            {APP_VERSION}
           </p>
           <p className="text-gray-400 text-xs opacity-70">
             © Gosho Aoyama / Shogakukan / YTV / TMS Entertainment

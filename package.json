@@ -1,9 +1,12 @@
 {
   "name": "beika-workspace",
   "private": true,
+  "workspaces": [
+    "Beika"
+  ],
   "scripts": {
-    "dev": "npm --prefix Beika run dev",
-    "build": "npm --prefix Beika run build",
+    "dev": "./Beika/node_modules/.bin/vite Beika --config Beika/vite.config.ts --host 0.0.0.0 --port 3000",
+    "build": "./Beika/node_modules/.bin/tsc -p Beika/tsconfig.json --noEmit && ./Beika/node_modules/.bin/vite build Beika --config Beika/vite.config.ts",
     "lint": "./Beika/node_modules/.bin/tsc -p Beika/tsconfig.json --noEmit"
   }
 }
