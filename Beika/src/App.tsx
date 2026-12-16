@@ -14,6 +14,10 @@ import {
   GlassDropdownMenuItem,
   GlassDropdownMenuTrigger,
 } from '@/components/liquid-glass/glass-dropdown-menu';
+import {
+  GlassSearch,
+  type GlassSearchLayer,
+} from '@/components/liquid-glass/glass-search';
 import { auth, db, googleProvider } from './firebase';
 import { SEASONS, type EpisodeSummary, type EpisodeType } from './data/seasons';
 
@@ -198,6 +202,34 @@ export default function App() {
   const currentSeason = useMemo(
     () => SEASONS.find((s) => s.season === selectedSeason) ?? SEASONS[0],
     [selectedSeason]
+  );
+
+  const searchLayers = useMemo<GlassSearchLayer[]>(
+    () => [
+      {
+        value: 'episodes',
+        label: 'ตอน',
+        icon: <span className="material-symbols-outlined text-base">movie</span>,
+        items: currentSeason.episodes.map((ep) => ({
+          value: String(ep.id),
+          label: `EP.${ep.ep} ${ep.titleTh}`,
+          description: ep.titleEn,
+          keywords: [String(ep.ep), `ep.${ep.ep}`, ep.titleEn, ep.type],
+        })),
+      },
+      {
+        value: 'seasons',
+        label: 'ซีซัน',
+        icon: <span className="material-symbols-outlined text-base">folder</span>,
+        items: SEASONS.map((s) => ({
+          value: String(s.season),
+          label: `Season ${s.season}`,
+          description: s.year,
+          keywords: [String(s.season), s.year],
+        })),
+      },
+    ],
+    [currentSeason]
   );
 
   const filteredEpisodes = useMemo(() => {
@@ -488,21 +520,25 @@ export default function App() {
               </span>
             </div>
 
-            <GlassCard className="rounded-2xl p-3.5 mb-8 flex flex-col md:flex-row gap-3 relative z-30">
-              <div className="relative flex-1">
-                <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-lg opacity-50">
-                  search
-                </span>
-                <input
-                  type="text"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
+            <div className="mb-8 flex flex-col md:flex-row md:items-center gap-3 relative z-30">
+              <div className="flex-1 min-w-0">
+                <GlassSearch
+                  label="ค้นหาตอน"
                   placeholder="ค้นหาเลขตอน หรือชื่อตอน (ไทย / อังกฤษ)..."
-                  className={`w-full h-10 pl-10 pr-4 rounded-xl border text-sm outline-none transition ${
-                    darkMode
-                      ? 'bg-slate-900/50 border-white/15 text-white focus:border-[#003DA5]'
-                      : 'bg-white/60 border-white/80 text-gray-800 focus:border-[#003DA5]'
-                  }`}
+                  layers={searchLayers}
+                  empty="ไม่พบตอนที่ตรงกับการค้นหา"
+                  className="w-full"
+                  onQueryChange={setSearch}
+                  onAction={(item, layer) => {
+                    if (layer.value === 'episodes') {
+                      const found = currentSeason.episodes.find(
+                        (ep) => ep.id === Number(item.value)
+                      );
+                      if (found) setActiveEpisode(found);
+                    } else if (layer.value === 'seasons') {
+                      setSelectedSeason(Number(item.value));
+                    }
+                  }}
                 />
               </div>
 
@@ -523,7 +559,7 @@ export default function App() {
                   onChange={(val) => setStatusFilter(val as 'ALL' | 'WATCHED' | 'UNWATCHED')}
                 />
               </div>
-            </GlassCard>
+            </div>
 
             {filteredEpisodes.length === 0 ? (
               <GlassCard className="rounded-2xl p-12 text-center">
