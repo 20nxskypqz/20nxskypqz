@@ -171,11 +171,19 @@ export function EpisodeDetailView({
             <span className="px-2.5 py-1 rounded-md text-xs font-semibold bg-black/35 border border-white/20">
               {episode.type}
             </span>
-            {detail?.storyArcTag && (
-              <span className="px-2.5 py-1 rounded-md text-xs font-bold bg-[#E60012]/85 border border-red-300/40">
-                {detail.storyArcTag}
-              </span>
-            )}
+            {detail?.storyArcTag &&
+              detail.storyArcTag
+                .split(',')
+                .map((tag) => tag.trim())
+                .filter(Boolean)
+                .map((tag) => (
+                  <span
+                    key={tag}
+                    className="px-2.5 py-1 rounded-md text-xs font-bold bg-[#E60012]/85 border border-red-300/40"
+                  >
+                    {tag}
+                  </span>
+                ))}
           </div>
 
           <h1 className="text-3xl md:text-5xl font-extrabold leading-tight drop-shadow-[0_3px_6px_rgba(0,0,0,0.45)]">
