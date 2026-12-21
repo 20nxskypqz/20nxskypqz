@@ -249,11 +249,13 @@ export function ItemModal({
 
   return (
     <GlassDialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <GlassDialogContent className="w-[min(34rem,calc(100%-1.5rem))] max-h-[90vh]">
-        <GlassDialogTitle>{existing ? 'แก้ไขรายการ' : 'เพิ่มรายการ'}</GlassDialogTitle>
+      <GlassDialogContent className="w-[min(34rem,calc(100%-1.5rem))] max-h-[90dvh]">
+        <GlassDialogTitle className="shrink-0">
+          {existing ? 'แก้ไขรายการ' : 'เพิ่มรายการ'}
+        </GlassDialogTitle>
 
-        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col gap-4">
-          <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y px-3 py-1 -mx-3 space-y-4">
+        <form onSubmit={handleSubmit} className="flex min-h-0 flex-auto flex-col gap-4">
+          <div className="min-h-0 flex-auto max-h-[calc(90dvh-11rem)] overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y px-3 py-1 -mx-3 space-y-4">
             <div className="flex justify-center">
               <GlassTabs
                 aria-label="ประเภทรายการ"
@@ -510,7 +512,7 @@ export function ItemModal({
             )}
           </div>
 
-          <GlassDialogFooter>
+          <GlassDialogFooter className="shrink-0">
             <GlassDialogClose>ยกเลิก</GlassDialogClose>
             <GlassButton type="submit" size="lg" material="tinted" className="bg-brand text-white">
               บันทึก

@@ -932,10 +932,12 @@ export default function App() {
       />
 
       <GlassDialog open={subjectModalOpen} onOpenChange={setSubjectModalOpen}>
-        <GlassDialogContent className="w-[min(24rem,calc(100%-1.5rem))] max-h-[90vh]">
-          <GlassDialogTitle>{editingSubject ? 'แก้ไขรายวิชา' : 'เพิ่มรายวิชา'}</GlassDialogTitle>
-          <form onSubmit={handleSaveSubject} className="flex min-h-0 flex-1 flex-col gap-4">
-            <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y px-3 py-1 -mx-3 space-y-4">
+        <GlassDialogContent className="w-[min(24rem,calc(100%-1.5rem))] max-h-[90dvh]">
+          <GlassDialogTitle className="shrink-0">
+            {editingSubject ? 'แก้ไขรายวิชา' : 'เพิ่มรายวิชา'}
+          </GlassDialogTitle>
+          <form onSubmit={handleSaveSubject} className="flex min-h-0 flex-auto flex-col gap-4">
+            <div className="min-h-0 flex-auto max-h-[calc(90dvh-11rem)] overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y px-3 py-1 -mx-3 space-y-4">
               <div>
                 <label className="block text-xs text-neutral-500 mb-1.5">ชื่อวิชา</label>
                 <GlassInput
@@ -975,7 +977,7 @@ export default function App() {
                 </div>
               )}
             </div>
-            <GlassDialogFooter>
+            <GlassDialogFooter className="shrink-0">
               <GlassDialogClose>ยกเลิก</GlassDialogClose>
               <GlassButton type="submit" size="lg" material="tinted" className="bg-brand text-white">
                 บันทึก
@@ -986,10 +988,10 @@ export default function App() {
       </GlassDialog>
 
       <GlassDialog open={categoryModalOpen} onOpenChange={setCategoryModalOpen}>
-        <GlassDialogContent className="w-[min(24rem,calc(100%-1.5rem))] max-h-[90vh]">
-          <GlassDialogTitle>เพิ่มหมวดหมู่ใหม่</GlassDialogTitle>
-          <form onSubmit={handleSaveCategory} className="flex min-h-0 flex-1 flex-col gap-4">
-            <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y px-3 py-1 -mx-3 space-y-4">
+        <GlassDialogContent className="w-[min(24rem,calc(100%-1.5rem))] max-h-[90dvh]">
+          <GlassDialogTitle className="shrink-0">เพิ่มหมวดหมู่ใหม่</GlassDialogTitle>
+          <form onSubmit={handleSaveCategory} className="flex min-h-0 flex-auto flex-col gap-4">
+            <div className="min-h-0 flex-auto max-h-[calc(90dvh-11rem)] overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y px-3 py-1 -mx-3 space-y-4">
               <div>
                 <label className="block text-xs text-neutral-500 mb-1.5">ชื่อหมวดหมู่</label>
                 <GlassInput
@@ -1012,7 +1014,7 @@ export default function App() {
                 />
               </div>
             </div>
-            <GlassDialogFooter>
+            <GlassDialogFooter className="shrink-0">
               <GlassDialogClose>ยกเลิก</GlassDialogClose>
               <GlassButton type="submit" size="lg" material="tinted" className="bg-brand text-white">
                 เพิ่มหมวดหมู่
@@ -1023,10 +1025,10 @@ export default function App() {
       </GlassDialog>
 
       <GlassDialog open={todoListModalOpen} onOpenChange={setTodoListModalOpen}>
-        <GlassDialogContent className="w-[min(24rem,calc(100%-1.5rem))] max-h-[90vh]">
-          <GlassDialogTitle>สร้างลิสต์ใหม่</GlassDialogTitle>
-          <form onSubmit={handleCreateTodoList} className="flex min-h-0 flex-1 flex-col gap-4">
-            <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y px-3 py-1 -mx-3 space-y-4">
+        <GlassDialogContent className="w-[min(24rem,calc(100%-1.5rem))] max-h-[90dvh]">
+          <GlassDialogTitle className="shrink-0">สร้างลิสต์ใหม่</GlassDialogTitle>
+          <form onSubmit={handleCreateTodoList} className="flex min-h-0 flex-auto flex-col gap-4">
+            <div className="min-h-0 flex-auto max-h-[calc(90dvh-11rem)] overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y px-3 py-1 -mx-3 space-y-4">
               <div>
                 <label className="block text-xs text-neutral-500 mb-1.5">ชื่อลิสต์</label>
                 <GlassInput
@@ -1049,7 +1051,7 @@ export default function App() {
                 />
               </div>
             </div>
-            <GlassDialogFooter>
+            <GlassDialogFooter className="shrink-0">
               <GlassDialogClose>ยกเลิก</GlassDialogClose>
               <GlassButton type="submit" size="lg" material="tinted" className="bg-brand text-white">
                 สร้างลิสต์
@@ -1063,10 +1065,10 @@ export default function App() {
         open={Boolean(sectionModalList)}
         onOpenChange={(next) => !next && setSectionModalList(null)}
       >
-        <GlassDialogContent className="w-[min(24rem,calc(100%-1.5rem))] max-h-[90vh]">
-          <GlassDialogTitle>เพิ่มหัวข้อย่อย</GlassDialogTitle>
-          <form onSubmit={handleCreateSection} className="flex min-h-0 flex-1 flex-col gap-4">
-            <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y px-3 py-1 -mx-3 space-y-4">
+        <GlassDialogContent className="w-[min(24rem,calc(100%-1.5rem))] max-h-[90dvh]">
+          <GlassDialogTitle className="shrink-0">เพิ่มหัวข้อย่อย</GlassDialogTitle>
+          <form onSubmit={handleCreateSection} className="flex min-h-0 flex-auto flex-col gap-4">
+            <div className="min-h-0 flex-auto max-h-[calc(90dvh-11rem)] overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y px-3 py-1 -mx-3 space-y-4">
               <div>
                 <label className="block text-xs text-neutral-500 mb-1.5">ชื่อหัวข้อย่อยใหม่</label>
                 <GlassInput
@@ -1080,7 +1082,7 @@ export default function App() {
                 />
               </div>
             </div>
-            <GlassDialogFooter>
+            <GlassDialogFooter className="shrink-0">
               <GlassDialogClose>ยกเลิก</GlassDialogClose>
               <GlassButton type="submit" size="lg" material="tinted" className="bg-brand text-white">
                 เพิ่มหัวข้อ

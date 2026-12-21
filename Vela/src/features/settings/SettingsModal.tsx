@@ -148,11 +148,11 @@ export function SettingsModal({
 
   return (
     <GlassDialog open={open} onOpenChange={(next) => !next && handleCancel()}>
-      <GlassDialogContent className="w-[min(32rem,calc(100%-1.5rem))] max-h-[90vh]">
-        <GlassDialogTitle>ตั้งค่า Vela</GlassDialogTitle>
+      <GlassDialogContent className="w-[min(32rem,calc(100%-1.5rem))] max-h-[90dvh]">
+        <GlassDialogTitle className="shrink-0">ตั้งค่า Vela</GlassDialogTitle>
 
-        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col gap-4 text-sm">
-          <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y px-3 py-1 -mx-3 space-y-4">
+        <form onSubmit={handleSubmit} className="flex min-h-0 flex-auto flex-col gap-4 text-sm">
+          <div className="min-h-0 flex-auto max-h-[calc(90dvh-11rem)] overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y px-3 py-1 -mx-3 space-y-4">
             <div>
               <label className="block text-xs text-neutral-500 mb-2">โหมดการแสดงผล</label>
               <GlassTabs
@@ -411,7 +411,7 @@ export function SettingsModal({
             </div>
           </div>
 
-          <GlassDialogFooter>
+          <GlassDialogFooter className="shrink-0">
             <GlassDialogClose>ปิด</GlassDialogClose>
             <GlassButton type="submit" size="lg" material="tinted" className="bg-brand text-white">
               บันทึก
