@@ -22,7 +22,8 @@ import type {
   Subject,
   TodoList,
   TodoItem,
-  StudyLog
+  StudyLog,
+  PublicTimetableWidgetPayload
 } from '@/types/vela';
 
 export async function getUserProfile(uid: string): Promise<UserProfile> {
@@ -161,4 +162,12 @@ export function addStudyLog(uid: string, data: Omit<StudyLog, 'id'>) {
 
 export function removeStudyLog(uid: string, logId: string) {
   return deleteDoc(doc(db, 'users', uid, 'studyLogs', logId));
+}
+
+export function syncPublicWidget(token: string, payload: PublicTimetableWidgetPayload) {
+  return setDoc(doc(db, 'publicWidgets', token), payload);
+}
+
+export function deletePublicWidget(token: string) {
+  return deleteDoc(doc(db, 'publicWidgets', token));
 }

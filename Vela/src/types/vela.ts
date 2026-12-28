@@ -14,6 +14,7 @@ export type ItemType = 'event' | 'task' | 'note' | 'countdown';
 export type RecurrenceType = 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly';
 export type PriorityType = "low" | "medium" | "high" | "normal";
 export type SlotType = 'class' | 'lunch' | 'free';
+export type WidgetSize = 'small' | 'medium' | 'large';
 
 export interface UserProfile {
   theme: 'light' | 'dark';
@@ -27,6 +28,28 @@ export interface UserProfile {
   showLunar: boolean;
   notificationsEnabled: boolean;
   defaultReminders: number[];
+  homeWidgetEnabled?: boolean;
+  homeWidgetToken?: string;
+  homeWidgetSize?: WidgetSize;
+}
+
+export interface PublicTimetableWidgetPayload {
+  ownerUid: string;
+  updatedAt: number;
+  theme: 'light' | 'dark';
+  brandColor: string;
+  timeFormat: '24' | '12';
+  weekStart: 0 | 1;
+  defaultSize: WidgetSize;
+  slots: Array<{
+    dayOfWeek: number;
+    slotType: SlotType;
+    subject: string;
+    startTime: string;
+    endTime: string;
+    room: string;
+    color: string;
+  }>;
 }
 
 export interface Category {

@@ -13,16 +13,26 @@ import { GlassSelect } from '@/components/liquid-glass/glass-select';
 import { toast } from '@/components/liquid-glass/glass-toast';
 import { DEFAULT_BRAND_COLOR, REMINDER_PRESETS } from '@/lib/config';
 import { applyBrandColorToDom, formatReminderLabel } from '@/lib/calendar-utils';
-import type { Category, UserProfile, ViewType } from '@/types/vela';
+import {
+  generateScriptableCode,
+  getKwgtFormulaExample,
+  getWidgetRestUrl
+} from '@/lib/home-widget';
+import type { Category, UserProfile, ViewType, WidgetSize } from '@/types/vela';
 
 interface SettingsModalProps {
   open: boolean;
   profile: UserProfile;
   categories: Category[];
+  timetableCount: number;
   onClose: () => void;
   onSaveProfile: (next: Partial<UserProfile>) => Promise<void>;
   onCreateCategory: () => void;
   onDeleteCategory: (id: string) => Promise<void>;
+  onToggleHomeWidget: (enabled: boolean) => Promise<void>;
+  onChangeHomeWidgetSize: (size: WidgetSize) => Promise<void>;
+  onSyncHomeWidget: () => Promise<void>;
+  onResetHomeWidgetToken: () => Promise<void>;
   onLogout: () => Promise<void>;
 }
 
@@ -39,14 +49,44 @@ const START_VIEW_OPTIONS = [
   { value: 'timetable', label: 'ตารางเรียน' }
 ];
 
+async function copyText(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // Fallback below
+  }
+  try {
+    const el = document.createElement('textarea');
+    el.value = text;
+    el.setAttribute('readonly', '');
+    el.style.position = 'fixed';
+    el.style.opacity = '0';
+    document.body.appendChild(el);
+    el.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(el);
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
 export function SettingsModal({
   open,
   profile,
   categories,
+  timetableCount,
   onClose,
   onSaveProfile,
   onCreateCategory,
   onDeleteCategory,
+  onToggleHomeWidget,
+  onChangeHomeWidgetSize,
+  onSyncHomeWidget,
+  onResetHomeWidgetToken,
   onLogout
 }: SettingsModalProps) {
   const [theme, setTheme] = useState<'light' | 'dark'>(profile.theme);
@@ -62,6 +102,8 @@ export function SettingsModal({
   const [defaultReminders, setDefaultReminders] = useState<number[]>(profile.defaultReminders);
   const [showCustomInput, setShowCustomInput] = useState(false);
   const [customMin, setCustomMin] = useState('');
+  const [widgetBusy, setWidgetBusy] = useState(false);
+  const [showWidgetGuide, setShowWidgetGuide] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -392,6 +434,223 @@ export function SettingsModal({
                   ))
                 )}
               </div>
+            </div>
+
+            <div className="pt-2 border-t border-neutral-200/80 dark:border-white/10 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <span className="material-symbols-outlined text-[18px] text-brand">widgets</span>
+                  <span className="text-xs font-semibold text-neutral-700 dark:text-neutral-200">
+                    วิดเจ็ตหน้าจอโฮม (ตารางเรียน)
+                  </span>
+                </div>
+                <span className="text-[11px] text-neutral-400">
+                  {timetableCount} คาบในระบบ
+                </span>
+              </div>
+
+              <div className="min-h-[32px] flex items-center pl-1">
+                <Switch
+                  label="เปิดใช้วิดเจ็ตตารางเรียนบนหน้าจอโฮม"
+                  checked={Boolean(profile.homeWidgetEnabled)}
+                  onChange={async (next) => {
+                    if (widgetBusy) return;
+                    setWidgetBusy(true);
+                    try {
+                      await onToggleHomeWidget(next);
+                      toast.success(
+                        next ? 'เปิดใช้วิดเจ็ตและซิงก์ตารางเรียนแล้ว' : 'ปิดใช้วิดเจ็ตและลบลิงก์แชร์แล้ว'
+                      );
+                    } catch {
+                      toast.error('ไม่สามารถอัปเดตสถานะวิดเจ็ตได้ กรุณาตรวจสอบ Firestore Rules');
+                    } finally {
+                      setWidgetBusy(false);
+                    }
+                  }}
+                  color={brandColor}
+                  size="sm"
+                />
+              </div>
+
+              {profile.homeWidgetEnabled && profile.homeWidgetToken && (
+                <div className="space-y-3 rounded-xl border border-neutral-200/80 dark:border-white/10 p-3 bg-neutral-50/70 dark:bg-white/[0.03]">
+                  <div>
+                    <label className="block text-xs text-neutral-500 mb-1.5">
+                      ขนาดวิดเจ็ตเริ่มต้น (ปรับได้ 3 ขนาดบนหน้าจอโฮม)
+                    </label>
+                    <GlassTabs
+                      aria-label="ขนาดวิดเจ็ตเริ่มต้น"
+                      value={profile.homeWidgetSize || 'medium'}
+                      onValueChange={async (v) => {
+                        if (v !== 'small' && v !== 'medium' && v !== 'large') return;
+                        if (widgetBusy) return;
+                        setWidgetBusy(true);
+                        try {
+                          await onChangeHomeWidgetSize(v);
+                          toast.success('บันทึกขนาดวิดเจ็ตแล้ว');
+                        } catch {
+                          toast.error('ไม่สามารถอัปเดตขนาดวิดเจ็ตได้');
+                        } finally {
+                          setWidgetBusy(false);
+                        }
+                      }}
+                      options={[
+                        { value: 'small', label: 'เล็ก' },
+                        { value: 'medium', label: 'กลาง' },
+                        { value: 'large', label: 'ใหญ่' }
+                      ]}
+                    />
+                    <p className="text-[11px] text-neutral-400 mt-1.5 leading-relaxed">
+                      เล็ก: คาบปัจจุบันและคาบถัดไป • กลาง: ตารางเรียนวันนี้ • ใหญ่: ตารางเรียนวันนี้และพรุ่งนี้
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    <GlassButton
+                      type="button"
+                      size="sm"
+                      material="tinted"
+                      className="bg-brand text-white"
+                      disabled={widgetBusy}
+                      onClick={async () => {
+                        const code = generateScriptableCode(
+                          profile.homeWidgetToken!,
+                          profile.homeWidgetSize || 'medium'
+                        );
+                        const ok = await copyText(code);
+                        if (ok) {
+                          toast.success('คัดลอกสคริปต์ Scriptable แล้ว', {
+                            description: 'วางลงในแอป Scriptable บน iPhone หรือ iPad ได้เลย'
+                          });
+                        } else {
+                          toast.error('ไม่สามารถคัดลอกได้ กรุณาลองอีกครั้ง');
+                        }
+                      }}
+                    >
+                      <span className="flex items-center gap-1">
+                        <span className="material-symbols-outlined text-[15px]">content_copy</span>
+                        <span>สคริปต์ iPhone / iPad</span>
+                      </span>
+                    </GlassButton>
+
+                    <GlassButton
+                      type="button"
+                      size="sm"
+                      disabled={widgetBusy}
+                      onClick={async () => {
+                        const url = getWidgetRestUrl(profile.homeWidgetToken!);
+                        const ok = await copyText(url);
+                        if (ok) {
+                          toast.success('คัดลอกลิงก์ JSON สำหรับ Android แล้ว');
+                        } else {
+                          toast.error('ไม่สามารถคัดลอกได้ กรุณาลองอีกครั้ง');
+                        }
+                      }}
+                    >
+                      <span className="flex items-center gap-1">
+                        <span className="material-symbols-outlined text-[15px]">link</span>
+                        <span>ลิงก์ JSON (Android)</span>
+                      </span>
+                    </GlassButton>
+
+                    <GlassButton
+                      type="button"
+                      size="sm"
+                      disabled={widgetBusy}
+                      onClick={async () => {
+                        setWidgetBusy(true);
+                        try {
+                          await onSyncHomeWidget();
+                          toast.success('ซิงก์ตารางเรียนไปยังวิดเจ็ตแล้ว');
+                        } catch {
+                          toast.error('ซิงก์วิดเจ็ตไม่สำเร็จ กรุณาตรวจสอบ Firestore Rules');
+                        } finally {
+                          setWidgetBusy(false);
+                        }
+                      }}
+                    >
+                      <span className="flex items-center gap-1">
+                        <span className="material-symbols-outlined text-[15px]">sync</span>
+                        <span>ซิงก์ตอนนี้</span>
+                      </span>
+                    </GlassButton>
+
+                    <GlassButton
+                      type="button"
+                      size="sm"
+                      disabled={widgetBusy}
+                      onClick={async () => {
+                        setWidgetBusy(true);
+                        try {
+                          await onResetHomeWidgetToken();
+                          toast.info('สร้างลิงก์วิดเจ็ตใหม่แล้ว', {
+                            description: 'กรุณาคัดลอกสคริปต์หรือลิงก์ JSON ไปอัปเดตใหม่'
+                          });
+                        } catch {
+                          toast.error('รีเซ็ตลิงก์วิดเจ็ตไม่สำเร็จ');
+                        } finally {
+                          setWidgetBusy(false);
+                        }
+                      }}
+                    >
+                      <span className="flex items-center gap-1">
+                        <span className="material-symbols-outlined text-[15px]">refresh</span>
+                        <span>รีเซ็ตลิงก์</span>
+                      </span>
+                    </GlassButton>
+                  </div>
+
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() => setShowWidgetGuide((prev) => !prev)}
+                      className="text-xs text-brand font-medium flex items-center gap-1 hover:opacity-80 transition"
+                    >
+                      <span className="material-symbols-outlined text-[15px]">
+                        {showWidgetGuide ? 'expand_less' : 'help'}
+                      </span>
+                      <span>{showWidgetGuide ? 'ซ่อนวิธีติดตั้งบนมือถือ' : 'ดูวิธีติดตั้งบน iPhone / iPad / Android'}</span>
+                    </button>
+
+                    {showWidgetGuide && (
+                      <div className="mt-2 space-y-2 text-[11px] text-neutral-600 dark:text-neutral-300 leading-relaxed">
+                        <div className="p-2 rounded-lg bg-white/70 dark:bg-black/20 border border-neutral-200/70 dark:border-white/10">
+                          <div className="font-semibold text-neutral-800 dark:text-neutral-100 mb-1">
+                            iPhone / iPad (ผ่านแอป Scriptable ฟรี)
+                          </div>
+                          <ol className="list-decimal pl-4 space-y-0.5">
+                            <li>ติดตั้งแอป “Scriptable” จาก App Store</li>
+                            <li>กดปุ่ม “สคริปต์ iPhone / iPad” ด้านบนเพื่อคัดลอกโค้ด</li>
+                            <li>เปิด Scriptable กด “+” แล้ววางโค้ด และตั้งชื่อว่า “Vela ตารางเรียน”</li>
+                            <li>กลับหน้าจอโฮม กดค้างเพื่อเพิ่มวิดเจ็ต “Scriptable” เลือกขนาด เล็ก / กลาง / ใหญ่ แล้วเลือกสคริปต์นี้</li>
+                          </ol>
+                        </div>
+
+                        <div className="p-2 rounded-lg bg-white/70 dark:bg-black/20 border border-neutral-200/70 dark:border-white/10 space-y-1">
+                          <div className="font-semibold text-neutral-800 dark:text-neutral-100">
+                            Android (ผ่าน KWGT หรือแอปดึง JSON)
+                          </div>
+                          <p>
+                            กด “ลิงก์ JSON (Android)” เพื่อนำ URL ไปใช้กับสูตร <code className="px-1 py-0.5 rounded bg-neutral-200/70 dark:bg-white/10">wg()</code> ใน KWGT ได้เลย
+                          </p>
+                          <GlassButton
+                            type="button"
+                            size="sm"
+                            onClick={async () => {
+                              const ok = await copyText(
+                                getKwgtFormulaExample(profile.homeWidgetToken!)
+                              );
+                              if (ok) toast.success('คัดลอกตัวอย่างสูตร KWGT แล้ว');
+                            }}
+                          >
+                            คัดลอกตัวอย่างสูตร KWGT
+                          </GlassButton>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="pt-2 border-t border-neutral-200/80 dark:border-white/10">
