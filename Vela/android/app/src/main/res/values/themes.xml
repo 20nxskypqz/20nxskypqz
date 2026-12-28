@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.VelaAndroid" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="colorPrimary">#FF6411</item>
+        <item name="colorPrimaryDark">#D94E04</item>
+        <item name="colorAccent">#FF6411</item>
+        <item name="android:statusBarColor">#111216</item>
+    </style>
+</resources>

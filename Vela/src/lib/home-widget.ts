@@ -18,6 +18,10 @@ export function getWidgetRestUrl(token: string): string {
   return `https://firestore.googleapis.com/v1/projects/${FIREBASE_CONFIG.projectId}/databases/(default)/documents/publicWidgets/${encodeURIComponent(token)}`;
 }
 
+export function getAndroidDeepLinkUrl(token: string): string {
+  return `vela://widget?token=${encodeURIComponent(token)}`;
+}
+
 export function buildWidgetPayload(
   uid: string,
   profile: UserProfile,

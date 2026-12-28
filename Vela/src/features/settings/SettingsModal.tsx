@@ -15,6 +15,7 @@ import { DEFAULT_BRAND_COLOR, REMINDER_PRESETS } from '@/lib/config';
 import { applyBrandColorToDom, formatReminderLabel } from '@/lib/calendar-utils';
 import {
   generateScriptableCode,
+  getAndroidDeepLinkUrl,
   getKwgtFormulaExample,
   getWidgetRestUrl
 } from '@/lib/home-widget';
@@ -537,6 +538,20 @@ export function SettingsModal({
                       type="button"
                       size="sm"
                       disabled={widgetBusy}
+                      onClick={() => {
+                        window.location.href = getAndroidDeepLinkUrl(profile.homeWidgetToken!);
+                      }}
+                    >
+                      <span className="flex items-center gap-1">
+                        <span className="material-symbols-outlined text-[15px]">android</span>
+                        <span>เปิดในแอป Android</span>
+                      </span>
+                    </GlassButton>
+
+                    <GlassButton
+                      type="button"
+                      size="sm"
+                      disabled={widgetBusy}
                       onClick={async () => {
                         const url = getWidgetRestUrl(profile.homeWidgetToken!);
                         const ok = await copyText(url);
@@ -549,7 +564,7 @@ export function SettingsModal({
                     >
                       <span className="flex items-center gap-1">
                         <span className="material-symbols-outlined text-[15px]">link</span>
-                        <span>ลิงก์ JSON (Android)</span>
+                        <span>ลิงก์ JSON</span>
                       </span>
                     </GlassButton>
 
@@ -584,7 +599,7 @@ export function SettingsModal({
                         try {
                           await onResetHomeWidgetToken();
                           toast.info('สร้างลิงก์วิดเจ็ตใหม่แล้ว', {
-                            description: 'กรุณาคัดลอกสคริปต์หรือลิงก์ JSON ไปอัปเดตใหม่'
+                            description: 'กรุณาคัดลอกสคริปต์หรือเชื่อมแอป Android ใหม่อีกครั้ง'
                           });
                         } catch {
                           toast.error('รีเซ็ตลิงก์วิดเจ็ตไม่สำเร็จ');
@@ -628,23 +643,27 @@ export function SettingsModal({
 
                         <div className="p-2 rounded-lg bg-white/70 dark:bg-black/20 border border-neutral-200/70 dark:border-white/10 space-y-1">
                           <div className="font-semibold text-neutral-800 dark:text-neutral-100">
-                            Android (ผ่าน KWGT หรือแอปดึง JSON)
+                            Android (ผ่านแอป Vela Android .apk)
                           </div>
-                          <p>
-                            กด “ลิงก์ JSON (Android)” เพื่อนำ URL ไปใช้กับสูตร <code className="px-1 py-0.5 rounded bg-neutral-200/70 dark:bg-white/10">wg()</code> ใน KWGT ได้เลย
-                          </p>
-                          <GlassButton
-                            type="button"
-                            size="sm"
-                            onClick={async () => {
-                              const ok = await copyText(
-                                getKwgtFormulaExample(profile.homeWidgetToken!)
-                              );
-                              if (ok) toast.success('คัดลอกตัวอย่างสูตร KWGT แล้ว');
-                            }}
-                          >
-                            คัดลอกตัวอย่างสูตร KWGT
-                          </GlassButton>
+                          <ol className="list-decimal pl-4 space-y-0.5">
+                            <li>ติดตั้งไฟล์ Vela Android (.apk) ลงเครื่อง</li>
+                            <li>กดปุ่ม “เปิดในแอป Android” ด้านบนเพื่อเชื่อมและซิงก์ตารางเรียนอัตโนมัติในคลิกเดียว</li>
+                            <li>กลับหน้าจอโฮม กดค้างเพื่อเพิ่มวิดเจ็ต “Vela ตารางเรียน” แล้วลากปรับขนาด เล็ก / กลาง / ใหญ่ ได้อิสระ</li>
+                          </ol>
+                          <div className="pt-1">
+                            <GlassButton
+                              type="button"
+                              size="sm"
+                              onClick={async () => {
+                                const ok = await copyText(
+                                  getKwgtFormulaExample(profile.homeWidgetToken!)
+                                );
+                                if (ok) toast.success('คัดลอกตัวอย่างสูตร KWGT แล้ว');
+                              }}
+                            >
+                              คัดลอกตัวอย่างสูตร KWGT
+                            </GlassButton>
+                          </div>
                         </div>
                       </div>
                     )}
