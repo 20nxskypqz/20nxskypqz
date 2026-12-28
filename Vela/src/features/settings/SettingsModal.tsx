@@ -13,6 +13,7 @@ import { GlassSelect } from '@/components/liquid-glass/glass-select';
 import { toast } from '@/components/liquid-glass/glass-toast';
 import { DEFAULT_BRAND_COLOR, REMINDER_PRESETS } from '@/lib/config';
 import { applyBrandColorToDom, formatReminderLabel } from '@/lib/calendar-utils';
+import { isNativeAndroidApp } from '@/lib/native-widget';
 import type { Category, UserProfile, ViewType } from '@/types/vela';
 
 interface SettingsModalProps {
@@ -23,6 +24,7 @@ interface SettingsModalProps {
   onSaveProfile: (next: Partial<UserProfile>) => Promise<void>;
   onCreateCategory: () => void;
   onDeleteCategory: (id: string) => Promise<void>;
+  onSyncNativeWidget?: () => Promise<void>;
   onLogout: () => Promise<void>;
 }
 
@@ -47,6 +49,7 @@ export function SettingsModal({
   onSaveProfile,
   onCreateCategory,
   onDeleteCategory,
+  onSyncNativeWidget,
   onLogout
 }: SettingsModalProps) {
   const [theme, setTheme] = useState<'light' | 'dark'>(profile.theme);
@@ -393,6 +396,35 @@ export function SettingsModal({
                 )}
               </div>
             </div>
+
+            {isNativeAndroidApp() && (
+              <div className="pt-2 border-t border-neutral-200/80 dark:border-white/10 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <span className="material-symbols-outlined text-[18px] text-brand">widgets</span>
+                    <span className="text-xs font-semibold text-neutral-700 dark:text-neutral-200">
+                      วิดเจ็ตหน้าจอโฮม (ตารางเรียน)
+                    </span>
+                  </div>
+                  <GlassButton
+                    type="button"
+                    size="sm"
+                    onClick={async () => {
+                      await onSyncNativeWidget?.();
+                      toast.success('อัปเดตวิดเจ็ตตารางเรียนแล้ว');
+                    }}
+                  >
+                    <span className="flex items-center gap-1">
+                      <span className="material-symbols-outlined text-[15px]">sync</span>
+                      <span>ซิงก์ตอนนี้</span>
+                    </span>
+                  </GlassButton>
+                </div>
+                <p className="text-[11px] text-neutral-500 dark:text-neutral-400 leading-relaxed">
+                  กดค้างพื้นที่ว่างบนหน้าจอโฮม Android → เลือก “วิดเจ็ต” → “Vela ตารางเรียน” แล้วลากปรับขนาด เล็ก / กลาง / ใหญ่ ได้อิสระ ข้อมูลจะซิงก์อัตโนมัติเมื่อแก้ไขตารางเรียน
+                </p>
+              </div>
+            )}
 
             <div className="pt-2 border-t border-neutral-200/80 dark:border-white/10">
               <GlassSlideToConfirm

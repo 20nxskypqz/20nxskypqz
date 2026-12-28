@@ -1,6 +1,6 @@
 import type { UserProfile } from '@/types/vela';
 
-export const APP_VERSION = 'Version 0.26.12.21.21';
+export const APP_VERSION = 'Version 0.26.12.28.22';
 
 export const FIREBASE_CONFIG = {
   apiKey: 'AIzaSyCvRul6OMC1mJo7M8-4-FDhjBb5y78hiRI',

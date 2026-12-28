@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Vela</string>
+    <string name="title_activity_main">Vela</string>
+    <string name="package_name">com.app20nxskypqz.vela</string>
+    <string name="custom_url_scheme">com.app20nxskypqz.vela</string>
+    <string name="widget_name">Vela ตารางเรียน</string>
+    <string name="widget_description">แสดงตารางเรียนประจำวันจาก Vela ปรับขนาดเล็ก กลาง ใหญ่ ได้อิสระ</string>
+</resources>

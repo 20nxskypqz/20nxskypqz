@@ -1,0 +1,60 @@
+name: Build Vela Android App APK
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'Vela/**'
+      - '.github/workflows/vela-android.yml'
+  workflow_dispatch:
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Build Vela web and sync Capacitor Android
+        working-directory: ./Vela
+        run: |
+          npm install
+          npm run build
+          npx cap sync android
+
+      - name: Decode Android signing keystore
+        env:
+          VELA_ANDROID_KEYSTORE_B64: ${{ secrets.VELA_ANDROID_KEYSTORE_B64 }}
+        run: |
+          echo "$VELA_ANDROID_KEYSTORE_B64" | base64 -d > /tmp/vela-release.jks
+
+      - name: Build Signed Release APK
+        working-directory: ./Vela/android
+        env:
+          VELA_KEYSTORE_PATH: /tmp/vela-release.jks
+          VELA_KEYSTORE_PASSWORD: ${{ secrets.VELA_ANDROID_KEYSTORE_PASSWORD }}
+          VELA_KEY_ALIAS: ${{ secrets.VELA_ANDROID_KEY_ALIAS }}
+          VELA_KEY_PASSWORD: ${{ secrets.VELA_ANDROID_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+
+      - name: Upload Vela Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Vela-Android-APK
+          path: Vela/android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 90

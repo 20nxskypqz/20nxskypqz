@@ -60,6 +60,7 @@ import {
   subscribeTodoLists,
   updateUserProfile
 } from '@/lib/store';
+import { clearNativeTimetableWidget, syncNativeTimetableWidget } from '@/lib/native-widget';
 import { formatDateKey, parseDateKey, shiftDateKey } from '@/lib/thai-calendar';
 import type {
   Category,
@@ -250,6 +251,7 @@ export default function App() {
       if (!nextUser) {
         setUser(null);
         setAuthReady(true);
+        clearNativeTimetableWidget().catch(() => {});
         return;
       }
 
@@ -284,6 +286,11 @@ export default function App() {
       unsubs.forEach((u) => u());
     };
   }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    syncNativeTimetableWidget(profile, timetable).catch(() => {});
+  }, [user, timetable, profile.theme, profile.brandColor, profile.timeFormat]);
 
   useEffect(() => {
     if (!timer.running) return;
@@ -925,6 +932,9 @@ export default function App() {
         onCreateCategory={openCategoryModal}
         onDeleteCategory={async (id) => {
           await removeCategory(user.uid, id);
+        }}
+        onSyncNativeWidget={async () => {
+          await syncNativeTimetableWidget(profile, timetable);
         }}
         onLogout={async () => {
           await logoutUser();

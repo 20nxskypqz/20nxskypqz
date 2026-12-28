@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "857598195779",
+    "project_id": "vela-20nxskypqz",
+    "storage_bucket": "vela-20nxskypqz.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:857598195779:android:7bfbe2437c4e94bbbc3cf6",
+        "android_client_info": {
+          "package_name": "com.app20nxskypqz.vela"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "857598195779-d4iks14d2ubeooujbm1mdmf7rqk4ekde.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.app20nxskypqz.vela",
+            "certificate_hash": "acd483d7086d555a31e78adc325029702ef6ce2c"
+          }
+        },
+        {
+          "client_id": "857598195779-4ulfd61k3mq397qg5kiglo9ok60o8trp.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDepS9OX98nkdeUAaaYdHCQ5ipNeqLUtKo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "857598195779-4ulfd61k3mq397qg5kiglo9ok60o8trp.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
