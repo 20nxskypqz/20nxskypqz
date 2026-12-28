@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="app_name">Vela</string>
-    <string name="widget_name">Vela ตารางเรียน</string>
-    <string name="widget_description">แสดงตารางเรียนประจำวันจาก Vela ปรับขนาดเล็ก กลาง ใหญ่ ได้อิสระ</string>
-</resources>

@@ -35,7 +35,6 @@ import { logoutUser, watchAuth } from '@/lib/firebase';
 import {
   addStudyLog,
   createCategory,
-  deletePublicWidget,
   getUserProfile,
   removeCategory,
   removeHabit,
@@ -59,10 +58,8 @@ import {
   subscribeTimetable,
   subscribeTodoItems,
   subscribeTodoLists,
-  syncPublicWidget,
   updateUserProfile
 } from '@/lib/store';
-import { buildWidgetPayload, generateWidgetToken } from '@/lib/home-widget';
 import { formatDateKey, parseDateKey, shiftDateKey } from '@/lib/thai-calendar';
 import type {
   Category,
@@ -75,8 +72,7 @@ import type {
   TodoList,
   UserProfile,
   VelaItem,
-  ViewType,
-  WidgetSize
+  ViewType
 } from '@/types/vela';
 
 const PRIMARY_TABS: Array<{ id: ViewType; label: string; icon: string; estWidth: number }> = [
@@ -162,7 +158,6 @@ export default function App() {
   const navRef = useRef<HTMLElement | null>(null);
   const savedScrollYRef = useRef(0);
   const prevModalOpenRef = useRef(false);
-  const timetableLoadedRef = useRef(false);
 
   const appModalOpen =
     itemModalOpen ||
@@ -252,8 +247,6 @@ export default function App() {
       unsubs.forEach((u) => u());
       unsubs = [];
 
-      timetableLoadedRef.current = false;
-
       if (!nextUser) {
         setUser(null);
         setAuthReady(true);
@@ -272,10 +265,7 @@ export default function App() {
         subscribeCategories(nextUser.uid, setCategories),
         subscribeItems(nextUser.uid, setItems),
         subscribeHabits(nextUser.uid, setHabits),
-        subscribeTimetable(nextUser.uid, (slots) => {
-          timetableLoadedRef.current = true;
-          setTimetable(slots);
-        }),
+        subscribeTimetable(nextUser.uid, setTimetable),
         subscribeSubjects(nextUser.uid, setSubjects),
         subscribeTodoLists(nextUser.uid, (lists) => {
           setTodoLists(lists);
@@ -294,28 +284,6 @@ export default function App() {
       unsubs.forEach((u) => u());
     };
   }, []);
-
-  useEffect(() => {
-    if (!user || !timetableLoadedRef.current) return;
-    if (!profile.homeWidgetEnabled || !profile.homeWidgetToken) return;
-    const token = profile.homeWidgetToken;
-    const id = window.setTimeout(() => {
-      syncPublicWidget(token, buildWidgetPayload(user.uid, profile, timetable)).catch(() => {
-        // Ignore background sync failures (e.g. offline or Firestore rules not yet published)
-      });
-    }, 400);
-    return () => window.clearTimeout(id);
-  }, [
-    user,
-    timetable,
-    profile.homeWidgetEnabled,
-    profile.homeWidgetToken,
-    profile.homeWidgetSize,
-    profile.theme,
-    profile.brandColor,
-    profile.timeFormat,
-    profile.weekStart
-  ]);
 
   useEffect(() => {
     if (!timer.running) return;
@@ -945,7 +913,6 @@ export default function App() {
         open={settingsOpen}
         profile={profile}
         categories={categories}
-        timetableCount={timetable.length}
         onClose={() => setSettingsOpen(false)}
         onSaveProfile={async (next) => {
           const merged = { ...profile, ...next };
@@ -958,75 +925,6 @@ export default function App() {
         onCreateCategory={openCategoryModal}
         onDeleteCategory={async (id) => {
           await removeCategory(user.uid, id);
-        }}
-        onToggleHomeWidget={async (enabled) => {
-          if (enabled) {
-            const token = profile.homeWidgetToken || generateWidgetToken();
-            const size: WidgetSize = profile.homeWidgetSize || 'medium';
-            const merged: UserProfile = {
-              ...profile,
-              homeWidgetEnabled: true,
-              homeWidgetToken: token,
-              homeWidgetSize: size
-            };
-            await syncPublicWidget(token, buildWidgetPayload(user.uid, merged, timetable));
-            await updateUserProfile(user.uid, {
-              homeWidgetEnabled: true,
-              homeWidgetToken: token,
-              homeWidgetSize: size
-            });
-            setProfile(merged);
-          } else {
-            if (profile.homeWidgetToken) {
-              await deletePublicWidget(profile.homeWidgetToken).catch(() => {});
-            }
-            const merged: UserProfile = {
-              ...profile,
-              homeWidgetEnabled: false,
-              homeWidgetToken: ''
-            };
-            await updateUserProfile(user.uid, {
-              homeWidgetEnabled: false,
-              homeWidgetToken: ''
-            });
-            setProfile(merged);
-          }
-        }}
-        onChangeHomeWidgetSize={async (size) => {
-          const merged: UserProfile = { ...profile, homeWidgetSize: size };
-          await updateUserProfile(user.uid, { homeWidgetSize: size });
-          if (merged.homeWidgetEnabled && merged.homeWidgetToken) {
-            await syncPublicWidget(
-              merged.homeWidgetToken,
-              buildWidgetPayload(user.uid, merged, timetable)
-            );
-          }
-          setProfile(merged);
-        }}
-        onSyncHomeWidget={async () => {
-          if (!profile.homeWidgetEnabled || !profile.homeWidgetToken) return;
-          await syncPublicWidget(
-            profile.homeWidgetToken,
-            buildWidgetPayload(user.uid, profile, timetable)
-          );
-        }}
-        onResetHomeWidgetToken={async () => {
-          const oldToken = profile.homeWidgetToken;
-          const nextToken = generateWidgetToken();
-          const merged: UserProfile = {
-            ...profile,
-            homeWidgetEnabled: true,
-            homeWidgetToken: nextToken
-          };
-          await syncPublicWidget(nextToken, buildWidgetPayload(user.uid, merged, timetable));
-          await updateUserProfile(user.uid, {
-            homeWidgetEnabled: true,
-            homeWidgetToken: nextToken
-          });
-          if (oldToken) {
-            await deletePublicWidget(oldToken).catch(() => {});
-          }
-          setProfile(merged);
         }}
         onLogout={async () => {
           await logoutUser();
